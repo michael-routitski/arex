@@ -88,6 +88,19 @@ KeyCode KeyboardKernel::read_key_nonblocking() {
                 case 'D': return KeyCode::Left;
                 case 'H': return KeyCode::Home;
                 case 'F': return KeyCode::End;
+                case '5':
+                case '6': {
+                    char third = 0;
+                    if (::read(STDIN_FILENO, &third, 1) <= 0) {
+                        return KeyCode::Escape;
+                    }
+                    if (third == '~') {
+                        return seq[1] == '5'
+                            ? KeyCode::PageUp
+                            : KeyCode::PageDown;
+                    }
+                    return KeyCode::Escape;
+                }
                 default: break;
             }
         }

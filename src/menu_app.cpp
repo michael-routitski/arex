@@ -1,6 +1,7 @@
 #include <arex/menu_app.hpp>
 
 #include <arex/kernels/terminal_kernel.hpp>
+#include <arex/terminal_constants.hpp>
 
 namespace arex {
 
@@ -22,14 +23,19 @@ int MenuApp::run(int argc, char** argv) {
             "Failed to read launch directory: " +
             _navigator.current_dir().string();
         kernels::TerminalLine error_line{
-            .contents = failure_message.data(),
-            .contents_size = failure_message.size(),
-            .prefix = kernels::terminal_constants::ERROR_LABEL.data(),
-            .prefix_size = kernels::terminal_constants::ERROR_LABEL.size(),
-            .suffix = nullptr,
-            .suffix_size = 0,
-            .type = kernels::TerminalLineType::Error,
-            .brightness = kernels::TerminalBrightness::Default,
+            .segments = {
+                kernels::TerminalTextSegment{
+                    .text = terminal_constants::ERROR_LABEL,
+                    .style = kernels::TerminalStyle::Bold,
+                    .foreground = kernels::TerminalForeground::Red
+                },
+                kernels::TerminalTextSegment{
+                    .text = failure_message,
+                    .style = kernels::TerminalStyle::Bold,
+                    .foreground = kernels::TerminalForeground::Red
+                }
+            },
+            .segment_count = 2,
             .selected = false
         };
         terminal_kernel.write_line(error_line);

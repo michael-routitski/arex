@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <arex/terminal_constants.hpp>
 
 namespace arex {
 
@@ -89,7 +90,7 @@ void MenuNavigator::update_render_menu() {
         .name = "Dir Actions ...",
         .kind = ItemKind::Action,
         .file_size = 0,
-        .action_label = kernels::terminal_constants::ROOT_ACTION_LABEL
+        .action_label = terminal_constants::ROOT_ACTION_LABEL
     });
 }
 
@@ -163,17 +164,14 @@ void MenuNavigator::update_preview() {
 
 void MenuNavigator::refresh() {
     _render_state.current_path = _current_dir.string();
+    _render_state.menu_viewport_start_override = false;
     update_render_menu();
     update_preview();
-    if (_render_state.status_message.empty()) {
-        _render_state.status_message =
-            "j/k: move | Enter/l: open/actions | h/Backspace: back "
-            "(Exit at launch dir) | q: quit";
-    }
 }
 
 MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
     const std::size_t total_menu_count = _scanned_items.size() + 1;
+    _render_state.menu_viewport_start_override = false;
 
     switch (key) {
         case kernels::KeyCode::Up:
@@ -200,6 +198,42 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
             break;
         case kernels::KeyCode::End:
             _selected_index = total_menu_count - 1;
+            _render_state.selected_index = _selected_index;
+            _render_state.status_message.clear();
+            update_preview();
+            break;
+        case kernels::KeyCode::PageUp:
+            if (_render_state.menu_viewport_start > 0) {
+                const std::size_t visible_count =
+                    _render_state.menu_viewport_end >
+                        _render_state.menu_viewport_start
+                        ? _render_state.menu_viewport_end -
+                            _render_state.menu_viewport_start
+                        : 0;
+                _selected_index =
+                    visible_count > 0 &&
+                    _render_state.menu_viewport_start > visible_count
+                        ? _render_state.menu_viewport_start -
+                            visible_count
+                        : 0;
+                _render_state.menu_viewport_start = _selected_index;
+                _render_state.menu_viewport_start_override = true;
+            } else {
+                _selected_index = 0;
+            }
+            _render_state.selected_index = _selected_index;
+            _render_state.status_message.clear();
+            update_preview();
+            break;
+        case kernels::KeyCode::PageDown:
+            if (_render_state.menu_viewport_end > 0 &&
+                _render_state.menu_viewport_end < total_menu_count) {
+                _selected_index = _render_state.menu_viewport_end - 1;
+                _render_state.menu_viewport_start = _selected_index;
+                _render_state.menu_viewport_start_override = true;
+            } else {
+                _selected_index = total_menu_count - 1;
+            }
             _render_state.selected_index = _selected_index;
             _render_state.status_message.clear();
             update_preview();

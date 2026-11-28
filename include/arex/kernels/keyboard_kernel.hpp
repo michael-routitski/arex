@@ -17,6 +17,8 @@ enum class KeyCode : std::uint8_t {
     Backspace,
     Home,
     End,
+    PageUp,
+    PageDown,
     Unknown
 };
 

@@ -189,6 +189,8 @@ void MenuActions::close(bool clear_status) {
 }
 
 MenuEvent MenuActions::handle_key(kernels::KeyCode key) {
+    _render_state.menu_viewport_start_override = false;
+
     switch (key) {
         case kernels::KeyCode::Up:
             if (_selected_index > 0) {
@@ -201,6 +203,38 @@ MenuEvent MenuActions::handle_key(kernels::KeyCode key) {
                 ++_selected_index;
                 _render_state.selected_index = _selected_index;
             }
+            break;
+        case kernels::KeyCode::PageUp:
+            if (_render_state.menu_viewport_start > 0) {
+                const std::size_t visible_count =
+                    _render_state.menu_viewport_end >
+                        _render_state.menu_viewport_start
+                        ? _render_state.menu_viewport_end -
+                            _render_state.menu_viewport_start
+                        : 0;
+                _selected_index =
+                    visible_count > 0 &&
+                    _render_state.menu_viewport_start > visible_count
+                        ? _render_state.menu_viewport_start -
+                            visible_count
+                        : 0;
+                _render_state.menu_viewport_start = _selected_index;
+                _render_state.menu_viewport_start_override = true;
+            } else {
+                _selected_index = 0;
+            }
+            _render_state.selected_index = _selected_index;
+            break;
+        case kernels::KeyCode::PageDown:
+            if (_render_state.menu_viewport_end > 0 &&
+                _render_state.menu_viewport_end < _actions.size()) {
+                _selected_index = _render_state.menu_viewport_end - 1;
+                _render_state.menu_viewport_start = _selected_index;
+                _render_state.menu_viewport_start_override = true;
+            } else {
+                _selected_index = _actions.empty() ? 0 : _actions.size() - 1;
+            }
+            _render_state.selected_index = _selected_index;
             break;
         case kernels::KeyCode::Enter:
         case kernels::KeyCode::Right: {

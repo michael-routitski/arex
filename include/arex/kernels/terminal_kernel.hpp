@@ -6,39 +6,41 @@
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <utility>
 
 namespace arex::kernels {
 
-enum class TerminalLineType : std::uint8_t {
-    None = 0,
-    Filename,
-    Dirname,
-    Action,
-    Error,
-    Warning,
-    Info,
-    PreviewLine,
-    Header,
-    Separator
-};
-
-enum class TerminalBrightness : std::uint8_t {
-    Highlight = 0,
-    Default,
+enum class TerminalStyle : std::uint8_t {
+    Normal = 0,
+    Bold,
     Dim,
     Dimmer
 };
 
+enum class TerminalForeground : std::uint8_t {
+    Default = 0,
+    Cyan,
+    Green,
+    Yellow,
+    Red
+};
+
+enum class TerminalBackground : std::uint8_t {
+    Default = 0,
+    DarkGrey
+};
+
+struct TerminalTextSegment {
+    std::string_view text{};
+    TerminalStyle style{TerminalStyle::Normal};
+    TerminalForeground foreground{TerminalForeground::Default};
+};
+
 struct TerminalLine {
-    const char* contents;
-    std::size_t contents_size;
-    const char* prefix;
-    std::size_t prefix_size;
-    const char* suffix;
-    std::size_t suffix_size;
-    TerminalLineType type;
-    TerminalBrightness brightness;
-    bool selected;
+    std::array<TerminalTextSegment, 6> segments{};
+    std::size_t segment_count{0};
+    bool selected{false};
+    TerminalBackground background{TerminalBackground::Default};
 };
 
 struct TerminalSize {
@@ -61,6 +63,8 @@ inline constexpr std::string_view ANSI_CYAN = "\x1b[36m";
 inline constexpr std::string_view ANSI_GREEN = "\x1b[32m";
 inline constexpr std::string_view ANSI_RED = "\x1b[31m";
 inline constexpr std::string_view ANSI_YELLOW = "\x1b[33m";
+inline constexpr std::string_view ANSI_DARK_GREY_BACKGROUND =
+    "\x1b[48;2;48;48;48m";
 inline constexpr std::string_view ANSI_DIM_TEXT = "\x1b[38;2;160;160;160m";
 inline constexpr std::string_view ANSI_DIMMER_TEXT = "\x1b[38;2;96;96;96m";
 inline constexpr std::string_view ANSI_DIM_GREEN = "\x1b[38;2;0;128;64m";
@@ -69,37 +73,20 @@ inline constexpr std::string_view ANSI_DIM_CYAN = "\x1b[38;2;0;128;128m";
 inline constexpr std::string_view ANSI_DIMMER_CYAN = "\x1b[38;2;0;72;72m";
 inline constexpr std::string_view ANSI_DIM_YELLOW = "\x1b[38;2;160;160;0m";
 inline constexpr std::string_view ANSI_DIMMER_YELLOW = "\x1b[38;2;96;96;0m";
-inline constexpr std::string_view ANSI_INVERSE = "\x1b[7m";
 
-inline constexpr std::string_view FILENAME_LABEL = "[FILE] ";
-inline constexpr std::string_view DIRNAME_LABEL = "[DIR] ";
-inline constexpr std::string_view ACTION_LABEL = "[ACTION] ";
-inline constexpr std::string_view ROOT_ACTION_LABEL = "[> ...] ";
-inline constexpr std::string_view ERROR_LABEL = "[ERROR] ";
-inline constexpr std::string_view WARNING_LABEL = "[WARNING] ";
-inline constexpr std::string_view HEADER_LABEL = " [arex] ";
-inline constexpr std::string_view PREVIEW_PREFIX = "│ ";
-inline constexpr std::string_view INFO_PREFIX = " -- ";
-inline constexpr std::string_view SELECTED_PREFIX = " > ";
-inline constexpr std::string_view UNSELECTED_PREFIX = "   ";
-inline constexpr std::string_view MENU_BOUNDARY_PREFIX = "... [ ";
-inline constexpr std::string_view MENU_BOUNDARY_SUFFIX = " ]";
-inline constexpr std::string_view PREVIEW_TOP_SEPARATOR = "┌─ Preview ──────────────────────────────────────────";
-inline constexpr std::string_view PREVIEW_BOTTOM_SEPARATOR = "└────────────────────────────────────────────────────";
 } // namespace terminal_constants
 
 class TerminalKernel {
 public:
     TerminalKernel() = default;
-    ~TerminalKernel() = default;
+    ~TerminalKernel() noexcept;
 
     TerminalKernel(const TerminalKernel&) = delete;
     TerminalKernel& operator=(const TerminalKernel&) = delete;
-    TerminalKernel(TerminalKernel&&) noexcept = default;
-    TerminalKernel& operator=(TerminalKernel&&) noexcept = default;
+    TerminalKernel(TerminalKernel&&) noexcept;
+    TerminalKernel& operator=(TerminalKernel&&) noexcept;
 
     [[nodiscard]] static TerminalSize get_terminal_size();
-
     void enter_alternate_screen();
     void leave_alternate_screen();
     void write_frame(std::span<const TerminalLine> lines, std::size_t terminal_cols);
@@ -108,13 +95,9 @@ public:
 private:
     void append_output(std::string_view contents);
     void append_output(const char* contents, std::size_t size);
-    void append_middle_truncated(std::string_view contents, std::size_t maximum_width);
-    void append_brightness(TerminalBrightness brightness);
-    void append_menu_brightness(
-        TerminalBrightness brightness,
-        std::string_view normal,
-        std::string_view dim,
-        std::string_view dimmer
+    void append_segment(
+        const TerminalTextSegment& segment,
+        TerminalBackground background
     );
     void flush_output();
 

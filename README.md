@@ -8,11 +8,32 @@ No external 3rd party lib dependencies. Tested on Debian.
 
 ## Installing on Linux
 
-Clone the repo and run `install.sh` script. It will do the full build and drop the executable in your `/usr/local/bin` dir. 
+Clone the repo and run `./install.sh`.
+
+With no flags, the installer interactively offers:
+
+- `[1]` Local-only install in `~/.local/bin/arex` (default with Enter)
+- `[2]` Global install in `/usr/local/bin/arex`
+
+You can select a destination without prompting:
+
+```bash
+./install.sh --local
+./install.sh --global
+```
+
+Remove installations from both local and global locations with:
+
+```bash
+./uninstall.sh
+```
 
 ## Quick Preview
 
 Navigate the dir tree in the terminal with arrow keys, awsd or vim keys
+
+Preview panes keep a complete border, cap their width by `PREVIEW_MAX_WIDTH`, and truncate
+long lines instead of wrapping them.
 
 ![Directory browsing preview](media/screenshot-1.jpg)
 ![Directory navigation preview](media/screenshot-2.jpg)

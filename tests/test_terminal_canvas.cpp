@@ -1,4 +1,5 @@
 #include <arex/terminal_canvas.hpp>
+#include <arex/terminal_constants.hpp>
 
 #include <fstream>
 #include <iostream>
@@ -40,10 +41,13 @@ int main() {
 
     arex::TerminalCanvas canvas;
     arex::RenderState state;
+    state.current_path = "/tmp/arex";
     state.preview_overflow = true;
     for (std::size_t i = 0; i < 10; ++i) {
         state.preview_lines.push_back("preview-" + std::to_string(i));
     }
+    state.preview_lines[0] =
+        "preview-0-this-line-is-deliberately-longer-than-the-preview-pane-and-must-be-truncated-without-wrapping";
     state.menu_items.reserve(30);
     state.menu_items.push_back(
         {.name = ".gitignore_global", .kind = arex::ItemKind::File}
@@ -64,7 +68,7 @@ int main() {
             .name = "Dir Actions ...",
             .kind = arex::ItemKind::Action,
             .file_size = 0,
-            .action_label = arex::kernels::terminal_constants::ROOT_ACTION_LABEL
+            .action_label = arex::terminal_constants::ROOT_ACTION_LABEL
         }
     );
     state.selected_index = 11;
@@ -87,24 +91,62 @@ int main() {
     );
     ::unlink(capture_path);
 
+    std::string clean_frame;
+    clean_frame.reserve(frame.size());
+    for (std::size_t i = 0; i < frame.size(); ++i) {
+        if (frame[i] == '\x1b' && i + 1 < frame.size() &&
+            frame[i + 1] == '[') {
+            i += 2;
+            while (i < frame.size() &&
+                   (frame[i] < '@' || frame[i] > '~')) {
+                ++i;
+            }
+            continue;
+        }
+        clean_frame.push_back(frame[i]);
+    }
+
     const bool viewport_format_valid =
-        frame.find(".gitignore_global") == std::string::npos &&
-        frame.find("[FILE] item-8") != std::string::npos &&
-        frame.find("[FILE] item-12") == std::string::npos &&
-        frame.find("[FILE]  ") == std::string::npos;
+        clean_frame.find(".gitignore_global") == std::string::npos &&
+        clean_frame.find("[FILE] item-8") != std::string::npos &&
+        clean_frame.find("[FILE] item-12") == std::string::npos &&
+        clean_frame.find("[FILE]  ") == std::string::npos;
+    const bool header_format_valid =
+        clean_frame.find("[1] FILE Size") != std::string::npos &&
+        clean_frame.find("[1] FILE Size") <
+            clean_frame.find("┌─ Preview ") &&
+        clean_frame.find("[Current DIR] /tmp/arex") != std::string::npos &&
+        clean_frame.find("└") <
+            clean_frame.find("[Current DIR] /tmp/arex") &&
+        clean_frame.find("[Current DIR] /tmp/arex") <
+            clean_frame.find("[FILE] item-8");
     const bool preview_height_valid =
-        frame.find("preview-0") != std::string::npos &&
-        frame.find("preview-5") != std::string::npos &&
-        frame.find("preview-6") == std::string::npos &&
-        frame.find("│ \x1b[2m\x1b[38;2;160;160;160m") != std::string::npos &&
-        frame.find("│ \x1b[2m\x1b[38;2;96;96;96m") != std::string::npos;
+        clean_frame.find("preview-0") != std::string::npos &&
+        clean_frame.find("preview-5") != std::string::npos &&
+        clean_frame.find("preview-6") == std::string::npos &&
+        clean_frame.find("j/k: move") == std::string::npos &&
+        clean_frame.find("wrapping") == std::string::npos &&
+        clean_frame.find("┌─ Preview ") != std::string::npos &&
+        clean_frame.find("┐") != std::string::npos &&
+        clean_frame.find("└") != std::string::npos &&
+        clean_frame.find("┘") != std::string::npos &&
+        frame.find("\x1b[38;2;160;160;160m") != std::string::npos &&
+        frame.find("\x1b[38;2;96;96;96m") != std::string::npos;
     const bool selection_format_valid =
         frame.find("\x1b[1m") != std::string::npos &&
-        frame.find("\x1b[7m") != std::string::npos &&
+        frame.find("\x1b[7m") == std::string::npos &&
         frame.find("\x1b[38;2;0;72;36m") != std::string::npos &&
         frame.find("\x1b[38;2;0;128;64m") != std::string::npos;
+    const bool final_frame_row_has_no_newline =
+        frame.size() >= 2 &&
+        !(frame[frame.size() - 1] == '\n' &&
+          frame[frame.size() - 2] == '\r');
 
-    if (!viewport_format_valid || !preview_height_valid || !selection_format_valid) {
+    if (!header_format_valid ||
+        !viewport_format_valid ||
+        !preview_height_valid ||
+        !selection_format_valid ||
+        !final_frame_row_has_no_newline) {
         std::cerr << "Terminal menu item labels do not match the expected format\n";
         return 1;
     }

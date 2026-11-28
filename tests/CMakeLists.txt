@@ -4,6 +4,8 @@ set(TEST_FILES
     test_process_kernel.cpp
     test_terminal_canvas.cpp
     test_terminal_kernel.cpp
+    test_renderers.cpp
+    test_terminal_line_buffer.cpp
     test_menu_navigator.cpp
     test_menu_actions.cpp
 )

@@ -5,6 +5,7 @@
 
 #include <arex/kernels/process_kernel.hpp>
 #include <arex/kernels/terminal_kernel.hpp>
+#include <arex/terminal_constants.hpp>
 
 #include <iostream>
 #include <limits>
@@ -50,14 +51,19 @@ inline bool execute_foreground_command(
 
     const std::string running_message = "Running: " + action.command;
     kernels::TerminalLine running_line{
-        .contents = running_message.data(),
-        .contents_size = running_message.size(),
-        .prefix = kernels::terminal_constants::INFO_PREFIX.data(),
-        .prefix_size = kernels::terminal_constants::INFO_PREFIX.size(),
-        .suffix = nullptr,
-        .suffix_size = 0,
-        .type = kernels::TerminalLineType::Info,
-        .brightness = kernels::TerminalBrightness::Default,
+        .segments = {
+            kernels::TerminalTextSegment{
+                .text = terminal_constants::INFO_PREFIX,
+                .style = kernels::TerminalStyle::Dim,
+                .foreground = kernels::TerminalForeground::Default
+            },
+            kernels::TerminalTextSegment{
+                .text = running_message,
+                .style = kernels::TerminalStyle::Dim,
+                .foreground = kernels::TerminalForeground::Default
+            }
+        },
+        .segment_count = 2,
         .selected = false
     };
     terminal_kernel.write_line(running_line);
@@ -67,14 +73,19 @@ inline bool execute_foreground_command(
     if (!success) {
         static constexpr std::string_view error_message = "Command failed";
         kernels::TerminalLine error_line{
-            .contents = error_message.data(),
-            .contents_size = error_message.size(),
-            .prefix = kernels::terminal_constants::ERROR_LABEL.data(),
-            .prefix_size = kernels::terminal_constants::ERROR_LABEL.size(),
-            .suffix = nullptr,
-            .suffix_size = 0,
-            .type = kernels::TerminalLineType::Error,
-            .brightness = kernels::TerminalBrightness::Default,
+            .segments = {
+                kernels::TerminalTextSegment{
+                    .text = terminal_constants::ERROR_LABEL,
+                    .style = kernels::TerminalStyle::Bold,
+                    .foreground = kernels::TerminalForeground::Red
+                },
+                kernels::TerminalTextSegment{
+                    .text = error_message,
+                    .style = kernels::TerminalStyle::Bold,
+                    .foreground = kernels::TerminalForeground::Red
+                }
+            },
+            .segment_count = 2,
             .selected = false
         };
         terminal_kernel.write_line(error_line);
@@ -83,14 +94,19 @@ inline bool execute_foreground_command(
     static constexpr std::string_view prompt_message =
         "Press ENTER to return to menu";
     kernels::TerminalLine prompt_line{
-        .contents = prompt_message.data(),
-        .contents_size = prompt_message.size(),
-        .prefix = kernels::terminal_constants::INFO_PREFIX.data(),
-        .prefix_size = kernels::terminal_constants::INFO_PREFIX.size(),
-        .suffix = nullptr,
-        .suffix_size = 0,
-        .type = kernels::TerminalLineType::Info,
-        .brightness = kernels::TerminalBrightness::Default,
+        .segments = {
+            kernels::TerminalTextSegment{
+                .text = terminal_constants::INFO_PREFIX,
+                .style = kernels::TerminalStyle::Dim,
+                .foreground = kernels::TerminalForeground::Default
+            },
+            kernels::TerminalTextSegment{
+                .text = prompt_message,
+                .style = kernels::TerminalStyle::Dim,
+                .foreground = kernels::TerminalForeground::Default
+            }
+        },
+        .segment_count = 2,
         .selected = false
     };
     terminal_kernel.write_line(prompt_line);

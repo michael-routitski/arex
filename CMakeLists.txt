@@ -22,6 +22,12 @@ include(Sanitizers)
 # Core Library Target
 add_library(arex_core STATIC
     src/terminal_canvas.cpp
+    src/terminal_line_buffer.cpp
+    src/renderers/location_header_renderer.cpp
+    src/renderers/options_header_renderer.cpp
+    src/renderers/preview_renderer.cpp
+    src/renderers/menu_renderer.cpp
+    src/renderers/options_renderer.cpp
     src/kernels/terminal_kernel.cpp
     src/file_previewer.cpp
     src/kernels/process_kernel.cpp
