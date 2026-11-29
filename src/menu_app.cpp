@@ -3,6 +3,9 @@
 #include <arex/kernels/terminal_kernel.hpp>
 #include <arex/terminal_constants.hpp>
 
+#include <chrono>
+#include <thread>
+
 namespace arex {
 
 MenuApp::MenuApp()
@@ -48,37 +51,76 @@ int MenuApp::run(int argc, char** argv) {
     }
 
     _navigator.canvas().enter_alternate_screen();
+    _navigator.render();
+    constexpr std::chrono::milliseconds
+        scanner_frame_interval{33};
+    std::chrono::steady_clock::time_point
+        last_scanner_redraw =
+            std::chrono::steady_clock::now();
 
     while (_navigator.running()) {
-        _navigator.render();
+        const bool scanner_changed =
+            _navigator.poll_directory_size_updates();
+        bool should_render = false;
 
         const kernels::KeyCode key =
-            _navigator.keyboard_kernel().read_key_blocking();
-        const MenuEvent event =
-            _mode == MenuMode::Navigation
-                ? _navigator.handle_key(key)
-                : _mode == MenuMode::Options
-                    ? _options.handle_key(key)
-                    : _actions.handle_key(key);
+            _navigator.keyboard_kernel().read_key_nonblocking();
+        if (key != kernels::KeyCode::None) {
+            const MenuEvent event =
+                _mode == MenuMode::Navigation
+                    ? _navigator.handle_key(key)
+                    : _mode == MenuMode::Options
+                        ? _options.handle_key(key)
+                        : _actions.handle_key(key);
 
-        if (event.type == MenuEventType::OpenFileActions) {
-            _actions.open_file(event.target);
-            _mode = MenuMode::FileActions;
-        } else if (event.type == MenuEventType::OpenDirectoryActions) {
-            _actions.open_directory(event.target);
-            _mode = MenuMode::DirectoryActions;
-        } else if (event.type == MenuEventType::CloseActions) {
-            _navigator.refresh();
-            _mode = MenuMode::Navigation;
-        } else if (event.type == MenuEventType::OpenOptions) {
-            _options.open();
-            _mode = MenuMode::Options;
-        } else if (event.type == MenuEventType::CloseOptions) {
-            _navigator.refresh();
-            _mode = MenuMode::Navigation;
-        } else if (event.type == MenuEventType::Exit) {
-            _navigator.leave_alternate_screen();
-            break;
+            if (event.type == MenuEventType::OpenFileActions) {
+                _actions.open_file(event.target);
+                _mode = MenuMode::FileActions;
+                should_render = true;
+            } else if (
+                event.type == MenuEventType::OpenDirectoryActions
+            ) {
+                _actions.open_directory(event.target);
+                _mode = MenuMode::DirectoryActions;
+                should_render = true;
+            } else if (event.type == MenuEventType::CloseActions) {
+                _navigator.refresh();
+                _mode = MenuMode::Navigation;
+                should_render = true;
+            } else if (event.type == MenuEventType::OpenOptions) {
+                _options.open();
+                _mode = MenuMode::Options;
+                should_render = true;
+            } else if (event.type == MenuEventType::CloseOptions) {
+                _navigator.refresh();
+                _mode = MenuMode::Navigation;
+                should_render = true;
+            } else if (key != kernels::KeyCode::Unknown) {
+                should_render = true;
+            }
+
+            if (!_navigator.running() &&
+                key == kernels::KeyCode::Escape) {
+                break;
+            }
+        } else {
+            std::this_thread::sleep_for(
+                std::chrono::milliseconds(1)
+            );
+        }
+
+        if (scanner_changed) {
+            const auto now =
+                std::chrono::steady_clock::now();
+            if (now - last_scanner_redraw >=
+                scanner_frame_interval) {
+                should_render = true;
+                last_scanner_redraw = now;
+            }
+        }
+
+        if (should_render) {
+            _navigator.render();
         }
     }
 

@@ -2,6 +2,8 @@ set(TEST_FILES
     test_options_state.cpp
     test_file_previewer.cpp
     test_directory_scanner.cpp
+    test_directory_size_scanner.cpp
+    test_size_formatter.cpp
     test_process_kernel.cpp
     test_terminal_canvas.cpp
     test_terminal_kernel.cpp

@@ -42,6 +42,14 @@ selected option. Left, Backspace, or Escape closes the options menu.
 The `8`/`Preview` toggle hides the preview pane. With the pane hidden, the menu
 uses the remaining terminal height.
 
+The `2`/`DIR Size` toggle shows each directory's recursive apparent regular-file
+size as `[DIR] [<bytes>] name/`. While a size scan is running, directory rows
+show `[DIR] [...] name/`. Changing directories does not restart the
+launch-root scan. Completed sizes are reused from cache when returning to
+previously visited directories.
+Ready sizes cascade through `B`, `KB`, `MB`, `GB`, and `TB` using one decimal
+place and integer-only arithmetic.
+
 ![Directory browsing preview](media/screenshot-1.jpg)
 ![Directory navigation preview](media/screenshot-2.jpg)
 

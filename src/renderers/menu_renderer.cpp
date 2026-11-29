@@ -2,8 +2,10 @@
 
 #include <arex/terminal_canvas.hpp>
 #include <arex/terminal_constants.hpp>
+#include <arex/size_formatter.hpp>
 
 #include <algorithm>
+#include <array>
 
 namespace arex {
 
@@ -79,6 +81,63 @@ void append_middle_truncated(
     append_segment(
         line,
         text.substr(text.size() - right_width, right_width),
+        style,
+        foreground
+    );
+}
+
+void append_directory_size(
+    kernels::TerminalLine& line,
+    const MenuItem& item,
+    kernels::TerminalStyle style,
+    kernels::TerminalForeground foreground
+) noexcept {
+    if (item.directory_size_status ==
+        DirectorySizeStatus::Waiting) {
+        append_segment(
+            line,
+            terminal_constants::WAITING_DIR_SIZE_LABEL,
+            style,
+            foreground
+        );
+        return;
+    }
+    if (item.directory_size_status !=
+        DirectorySizeStatus::Ready) {
+        return;
+    }
+
+    thread_local std::array<
+        FormattedSize,
+        64
+    > formatted_slots{};
+    thread_local std::size_t formatted_slot{0};
+    FormattedSize& formatted =
+        formatted_slots[formatted_slot];
+    formatted_slot =
+        (formatted_slot + 1) %
+        formatted_slots.size();
+
+    formatted =
+        format_size_fixed(item.directory_size);
+    append_segment(
+        line,
+        "[",
+        style,
+        foreground
+    );
+    append_segment(
+        line,
+        std::string_view(
+            formatted.text.data(),
+            formatted.length
+        ),
+        style,
+        foreground
+    );
+    append_segment(
+        line,
+        "] ",
         style,
         foreground
     );
@@ -230,6 +289,12 @@ MenuRenderResult MenuRenderer::render(
                 append_segment(
                     line,
                     terminal_constants::DIRNAME_LABEL,
+                    style,
+                    foreground
+                );
+                append_directory_size(
+                    line,
+                    item,
                     style,
                     foreground
                 );

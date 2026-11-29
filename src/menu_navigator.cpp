@@ -2,12 +2,20 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <limits>
 #include <arex/terminal_constants.hpp>
 
 namespace arex {
 
 MenuNavigator::MenuNavigator()
-    : _previewer(65, 16384) {}
+    : _previewer(65, 16384) {
+    _directory_sizes.assign(65536, 0);
+    _directory_size_ready.assign(65536, 0);
+    _directory_menu_indices.assign(
+        65536,
+        std::numeric_limits<std::size_t>::max()
+    );
+}
 
 bool MenuNavigator::initialize(int argc, char** argv) {
     _current_dir = std::filesystem::current_path();
@@ -33,6 +41,7 @@ void MenuNavigator::render() {
 }
 
 void MenuNavigator::leave_alternate_screen() {
+    abort_directory_size_scan();
     _canvas.leave_alternate_screen();
 }
 
@@ -76,17 +85,116 @@ OptionsState& MenuNavigator::options_state() noexcept {
     return _render_state.options;
 }
 
+void MenuNavigator::ensure_directory_size_capacity(
+    std::uint32_t directory_id
+) {
+    if (directory_id == 0) {
+        return;
+    }
+    const std::size_t required =
+        static_cast<std::size_t>(directory_id) + 1;
+    if (_directory_sizes.size() < required) {
+        _directory_sizes.resize(required, 0);
+    }
+    if (_directory_size_ready.size() < required) {
+        _directory_size_ready.resize(required, 0);
+    }
+    if (_directory_menu_indices.size() < required) {
+        _directory_menu_indices.resize(
+            required,
+            std::numeric_limits<std::size_t>::max()
+        );
+    }
+}
+
+std::uint32_t MenuNavigator::directory_id_for_path(
+    const std::filesystem::path& path
+) {
+    const auto existing =
+        _directory_id_by_path.find(path);
+    if (existing != _directory_id_by_path.end()) {
+        return existing->second;
+    }
+
+    const std::uint32_t directory_id =
+        _next_directory_id++;
+    _directory_id_by_path.emplace(path, directory_id);
+    ensure_directory_size_capacity(directory_id);
+    return directory_id;
+}
+
+void MenuNavigator::assign_directory_ids() {
+    for (DirectoryItem& item : _scanned_items) {
+        if (item.type != FileType::Directory) {
+            item.directory_id = 0;
+            continue;
+        }
+        item.directory_id =
+            directory_id_for_path(_current_dir / item.name);
+    }
+}
+
 void MenuNavigator::update_render_menu() {
     _render_state.menu_items.clear();
     _render_state.menu_items.reserve(_scanned_items.size() + 2);
+    assign_directory_ids();
 
-    for (const auto& item : _scanned_items) {
+    for (const std::uint32_t directory_id :
+         _active_directory_ids) {
+        if (directory_id < _directory_menu_indices.size()) {
+            _directory_menu_indices[directory_id] =
+                std::numeric_limits<std::size_t>::max();
+        }
+    }
+    _active_directory_ids.clear();
+    _active_directory_ids.reserve(_scanned_items.size());
+
+    for (std::size_t item_index = 0;
+         item_index < _scanned_items.size();
+         ++item_index) {
+        const DirectoryItem& item =
+            _scanned_items[item_index];
+        DirectorySizeStatus directory_size_status =
+            DirectorySizeStatus::None;
+        std::uint64_t directory_size = 0;
+        if (item.type == FileType::Directory &&
+            _render_state.options.is_enabled(
+                OptionIndex::DirSize
+            )) {
+            const std::uint32_t directory_id =
+                item.directory_id;
+            if (directory_id <
+                    _directory_size_ready.size() &&
+                _directory_size_ready[directory_id] != 0 &&
+                directory_id <
+                    _directory_sizes.size()) {
+                directory_size_status =
+                    DirectorySizeStatus::Ready;
+                directory_size =
+                    _directory_sizes[directory_id];
+            }
+            if (directory_size_status ==
+                DirectorySizeStatus::None) {
+                directory_size_status =
+                    DirectorySizeStatus::Waiting;
+            }
+            ensure_directory_size_capacity(directory_id);
+            _directory_menu_indices[directory_id] =
+                item_index;
+            _active_directory_ids.push_back(directory_id);
+        }
         _render_state.menu_items.push_back(MenuItem{
             .name = item.name,
             .kind = item.type == FileType::Directory
                 ? ItemKind::Directory
                 : ItemKind::File,
-            .file_size = 0
+            .file_size = 0,
+            .directory_size_status = directory_size_status,
+            .directory_size = directory_size,
+            .directory_id =
+                item.type == FileType::Directory
+                    ? item.directory_id
+                    : 0
         });
     }
 
@@ -181,8 +289,112 @@ void MenuNavigator::update_preview() {
 void MenuNavigator::refresh() {
     _render_state.current_path = _current_dir.string();
     _render_state.menu_viewport_start_override = false;
+    reconcile_directory_size_scan();
     update_render_menu();
     update_preview();
+}
+
+bool MenuNavigator::poll_directory_size_updates() {
+    _directory_size_menu_changed = false;
+    _directory_size_scanner.poll();
+    const bool changed = _directory_size_menu_changed;
+    _directory_size_menu_changed = false;
+    return changed;
+}
+
+void MenuNavigator::abort_directory_size_scan() noexcept {
+    _directory_size_scanner.abort();
+    _directory_size_scan_id = 0;
+    _directory_size_root.clear();
+    _directory_size_complete = false;
+    _directory_sizes.clear();
+    _directory_size_ready.clear();
+    _directory_menu_indices.clear();
+    _directory_id_by_path.clear();
+    _active_directory_ids.clear();
+    _next_directory_id = 1;
+    _directory_size_menu_changed = false;
+    _directory_size_cache_initialized = false;
+}
+
+void MenuNavigator::abort_directory_size_scan_keep_cache() noexcept {
+    _directory_size_scanner.abort();
+    _directory_size_scan_id = 0;
+    _directory_size_complete = false;
+    _directory_size_menu_changed = false;
+}
+
+void MenuNavigator::apply_directory_size_events(
+    std::span<const DirectorySizeEvent> events
+) {
+    for (const DirectorySizeEvent& event : events) {
+        if (event.scan_id != _directory_size_scan_id) {
+            continue;
+        }
+
+        if (event.type ==
+            DirectorySizeEventType::Complete) {
+            _directory_size_complete = true;
+            continue;
+        }
+        if (event.type !=
+            DirectorySizeEventType::Update) {
+            continue;
+        }
+
+        if (event.path.empty()) {
+            continue;
+        }
+
+        const std::uint32_t directory_id =
+            directory_id_for_path(event.path);
+        ensure_directory_size_capacity(directory_id);
+        _directory_sizes[directory_id] = event.size;
+        _directory_size_ready[directory_id] = 1;
+
+        if (directory_id < _directory_menu_indices.size()) {
+            const std::size_t menu_index =
+                _directory_menu_indices[directory_id];
+            if (menu_index < _render_state.menu_items.size() &&
+                _render_state.menu_items[menu_index]
+                    .directory_id == directory_id) {
+                MenuItem& menu_item =
+                    _render_state.menu_items[menu_index];
+                menu_item.directory_size_status =
+                    DirectorySizeStatus::Ready;
+                menu_item.directory_size = event.size;
+                _directory_size_menu_changed = true;
+            }
+        }
+    }
+}
+
+void MenuNavigator::reconcile_directory_size_scan() {
+    if (!_render_state.options.is_enabled(
+            OptionIndex::DirSize
+        )) {
+        if (_directory_size_scan_id != 0 ||
+            !_directory_size_root.empty()) {
+            abort_directory_size_scan_keep_cache();
+        }
+        return;
+    }
+
+    if (_directory_size_cache_initialized) {
+        return;
+    }
+
+    _directory_size_cache_initialized = true;
+    _directory_size_root = _initial_root;
+    _directory_size_scan_id =
+        _directory_size_scanner.start(
+            _initial_root,
+            [this](std::span<
+                const DirectorySizeEvent
+            > events) {
+                apply_directory_size_events(events);
+            }
+        );
 }
 
 MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
@@ -279,6 +491,9 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
                         _render_state.selected_index = 0;
                         _render_state.status_message.clear();
                         refresh();
+                    } else {
+                        reconcile_directory_size_scan();
+                        update_render_menu();
                     }
                 } else {
                     return {
@@ -291,6 +506,7 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
         case kernels::KeyCode::Left:
         case kernels::KeyCode::Backspace:
             if (_current_dir == _initial_root) {
+                abort_directory_size_scan();
                 _running = false;
             } else if (_current_dir.has_parent_path()) {
                 const std::filesystem::path parent =
@@ -301,10 +517,14 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
                     _render_state.selected_index = 0;
                     _render_state.status_message.clear();
                     refresh();
+                } else {
+                    reconcile_directory_size_scan();
+                    update_render_menu();
                 }
             }
             break;
         case kernels::KeyCode::Escape:
+            abort_directory_size_scan();
             _running = false;
             break;
         case kernels::KeyCode::One:
@@ -314,6 +534,8 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
         case kernels::KeyCode::Two:
             _render_state.options.toggle(OptionIndex::DirSize);
             _render_state.status_message.clear();
+            reconcile_directory_size_scan();
+            update_render_menu();
             break;
         case kernels::KeyCode::Three:
             _render_state.options.toggle(OptionIndex::DirDepth);

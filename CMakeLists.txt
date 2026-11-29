@@ -34,6 +34,8 @@ add_library(arex_core STATIC
     src/kernels/process_kernel.cpp
     src/kernels/keyboard_kernel.cpp
     src/directory_scanner.cpp
+    src/directory_size_scanner.cpp
+    src/size_formatter.cpp
     src/menu_navigator.cpp
     src/menu_actions.cpp
     src/menu_options.cpp

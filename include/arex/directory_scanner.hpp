@@ -19,6 +19,7 @@ enum class FileType : std::uint8_t {
 struct DirectoryItem {
     std::string name;
     FileType type{FileType::Unknown};
+    std::uint32_t directory_id{0};
 };
 
 class DirectoryScanner {

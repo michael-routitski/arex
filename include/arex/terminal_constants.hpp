@@ -8,6 +8,7 @@ namespace arex::terminal_constants {
 
 inline constexpr std::string_view FILENAME_LABEL = "[FILE] ";
 inline constexpr std::string_view DIRNAME_LABEL = "[DIR] ";
+inline constexpr std::string_view WAITING_DIR_SIZE_LABEL = "[...] ";
 inline constexpr std::string_view ACTION_LABEL = "[>] ";
 inline constexpr std::string_view ROOT_ACTION_LABEL = "[> ...] ";
 inline constexpr std::string_view OPTIONS_ACTION_LABEL = "[- ...] ";

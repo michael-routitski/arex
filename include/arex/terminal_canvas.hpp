@@ -29,10 +29,21 @@ enum class ItemKind : std::uint8_t {
     Action
 };
 
+enum class DirectorySizeStatus : std::uint8_t {
+    None = 0,
+    Waiting,
+    Ready
+};
+
 struct MenuItem {
     std::string name;
     ItemKind kind{ItemKind::File};
     std::uintmax_t file_size{0};
+    DirectorySizeStatus directory_size_status{
+        DirectorySizeStatus::None
+    };
+    std::uintmax_t directory_size{0};
+    std::uint32_t directory_id{0};
     std::string_view action_label{};
     kernels::TerminalForeground action_label_foreground{
         kernels::TerminalForeground::Yellow

@@ -190,6 +190,53 @@ int main() {
            arex::terminal_constants::SELECTED_PREFIX);
 
     buffer.reset();
+    std::array<arex::MenuItem, 3> directory_size_items{
+        arex::MenuItem{
+            .name = "waiting",
+            .kind = arex::ItemKind::Directory,
+            .directory_size_status =
+                arex::DirectorySizeStatus::Waiting
+        },
+        arex::MenuItem{
+            .name = "ready",
+            .kind = arex::ItemKind::Directory,
+            .directory_size_status =
+                arex::DirectorySizeStatus::Ready,
+            .directory_size = 1024
+        },
+        arex::MenuItem{
+            .name = "disabled",
+            .kind = arex::ItemKind::Directory,
+            .directory_size_status =
+                arex::DirectorySizeStatus::None
+        }
+    };
+    (void)menu.render(
+        buffer,
+        std::span<const arex::MenuItem>(directory_size_items),
+        0,
+        3,
+        false,
+        0,
+        80
+    );
+    assert(buffer.lines()[0].segments[1].text ==
+           arex::terminal_constants::DIRNAME_LABEL);
+    assert(buffer.lines()[0].segments[2].text ==
+           arex::terminal_constants::WAITING_DIR_SIZE_LABEL);
+    assert(buffer.lines()[0].segments[3].text == "waiting");
+    assert(buffer.lines()[0].segments[4].text == "/");
+    assert(buffer.lines()[1].segments[2].text == "[");
+    assert(buffer.lines()[1].segments[3].text == "   1.0 KB");
+    assert(buffer.lines()[1].segments[4].text == "] ");
+    assert(buffer.lines()[1].segments[5].text == "ready");
+    assert(buffer.lines()[1].segments[6].text == "/");
+    assert(buffer.lines()[2].segments[1].text ==
+           arex::terminal_constants::DIRNAME_LABEL);
+    assert(buffer.lines()[2].segments[2].text == "disabled");
+    assert(buffer.lines()[2].segments[3].text == "/");
+
+    buffer.reset();
     std::array<arex::MenuItem, 1> command_action{
         arex::MenuItem{
             .name = "Copy Path `.icewm`",

@@ -2,11 +2,15 @@
 #define AREX_MENU_NAVIGATOR_HPP
 
 #include <arex/directory_scanner.hpp>
+#include <arex/directory_size_scanner.hpp>
 #include <arex/file_previewer.hpp>
 #include <arex/kernels/keyboard_kernel.hpp>
 #include <arex/terminal_canvas.hpp>
 
 #include <filesystem>
+#include <span>
+#include <utility>
+#include <unordered_map>
 #include <vector>
 #include <arex/options_state.hpp>
 
@@ -40,6 +44,7 @@ public:
     [[nodiscard]] bool initialize(int argc, char** argv);
     void render();
     MenuEvent handle_key(kernels::KeyCode key);
+    [[nodiscard]] bool poll_directory_size_updates();
     void refresh();
     void leave_alternate_screen();
 
@@ -57,16 +62,44 @@ public:
 private:
     void update_render_menu();
     void update_preview();
+    void reconcile_directory_size_scan();
+    void abort_directory_size_scan() noexcept;
+    void abort_directory_size_scan_keep_cache() noexcept;
+    void apply_directory_size_events(
+        std::span<const DirectorySizeEvent> events
+    );
+    [[nodiscard]] std::uint32_t directory_id_for_path(
+        const std::filesystem::path& path
+    );
+    void assign_directory_ids();
+    void ensure_directory_size_capacity(
+        std::uint32_t directory_id
+    );
 
     TerminalCanvas _canvas;
     kernels::KeyboardKernel _keyboard_kernel;
     DirectoryScanner _scanner;
+    DirectorySizeScanner _directory_size_scanner;
     FilePreviewer _previewer;
     std::vector<DirectoryItem> _scanned_items;
     std::vector<char> _preview_buffer;
     RenderState _render_state;
     std::filesystem::path _current_dir;
     std::filesystem::path _initial_root;
+    std::filesystem::path _directory_size_root;
+    std::unordered_map<
+        std::filesystem::path,
+        std::uint32_t
+    > _directory_id_by_path;
+    std::vector<std::uint64_t> _directory_sizes;
+    std::vector<std::uint8_t> _directory_size_ready;
+    std::vector<std::size_t> _directory_menu_indices;
+    std::vector<std::uint32_t> _active_directory_ids;
+    std::uint32_t _next_directory_id{1};
+    DirectorySizeScanId _directory_size_scan_id{0};
+    bool _directory_size_complete{false};
+    bool _directory_size_menu_changed{false};
+    bool _directory_size_cache_initialized{false};
     std::size_t _selected_index{0};
     bool _running{true};
 };
