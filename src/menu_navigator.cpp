@@ -72,9 +72,13 @@ std::size_t& MenuNavigator::selected_index() noexcept {
     return _selected_index;
 }
 
+OptionsState& MenuNavigator::options_state() noexcept {
+    return _render_state.options;
+}
+
 void MenuNavigator::update_render_menu() {
     _render_state.menu_items.clear();
-    _render_state.menu_items.reserve(_scanned_items.size() + 1);
+    _render_state.menu_items.reserve(_scanned_items.size() + 2);
 
     for (const auto& item : _scanned_items) {
         _render_state.menu_items.push_back(MenuItem{
@@ -90,7 +94,19 @@ void MenuNavigator::update_render_menu() {
         .name = "Dir Actions ...",
         .kind = ItemKind::Action,
         .file_size = 0,
-        .action_label = terminal_constants::ROOT_ACTION_LABEL
+        .action_label = terminal_constants::ROOT_ACTION_LABEL,
+        .action_name_foreground =
+            kernels::TerminalForeground::Yellow
+    });
+    _render_state.menu_items.push_back(MenuItem{
+        .name = "Options ...",
+        .kind = ItemKind::Action,
+        .file_size = 0,
+        .action_label = terminal_constants::OPTIONS_ACTION_LABEL,
+        .action_label_foreground =
+            kernels::TerminalForeground::Magenta,
+        .action_name_foreground =
+            kernels::TerminalForeground::Magenta
     });
 }
 
@@ -170,7 +186,7 @@ void MenuNavigator::refresh() {
 }
 
 MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
-    const std::size_t total_menu_count = _scanned_items.size() + 1;
+    const std::size_t total_menu_count = _scanned_items.size() + 2;
     _render_state.menu_viewport_start_override = false;
 
     switch (key) {
@@ -240,6 +256,9 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
             break;
         case kernels::KeyCode::Right:
         case kernels::KeyCode::Enter:
+            if (_selected_index == _scanned_items.size() + 1) {
+                return {MenuEventType::OpenOptions, {}};
+            }
             if (_selected_index == _scanned_items.size()) {
                 return {
                     MenuEventType::OpenDirectoryActions,
@@ -287,6 +306,38 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
             break;
         case kernels::KeyCode::Escape:
             _running = false;
+            break;
+        case kernels::KeyCode::One:
+            _render_state.options.toggle(OptionIndex::FileSize);
+            _render_state.status_message.clear();
+            break;
+        case kernels::KeyCode::Two:
+            _render_state.options.toggle(OptionIndex::DirSize);
+            _render_state.status_message.clear();
+            break;
+        case kernels::KeyCode::Three:
+            _render_state.options.toggle(OptionIndex::DirDepth);
+            _render_state.status_message.clear();
+            break;
+        case kernels::KeyCode::Four:
+            _render_state.options.toggle(OptionIndex::DirCount);
+            _render_state.status_message.clear();
+            break;
+        case kernels::KeyCode::Five:
+            _render_state.options.toggle(OptionIndex::Attributes);
+            _render_state.status_message.clear();
+            break;
+        case kernels::KeyCode::Six:
+            _render_state.options.toggle(OptionIndex::Created);
+            _render_state.status_message.clear();
+            break;
+        case kernels::KeyCode::Seven:
+            _render_state.options.toggle(OptionIndex::Modified);
+            _render_state.status_message.clear();
+            break;
+        case kernels::KeyCode::Eight:
+            _render_state.options.toggle(OptionIndex::Preview);
+            _render_state.status_message.clear();
             break;
         default:
             break;

@@ -199,12 +199,16 @@ MenuRenderResult MenuRenderer::render(
 
         switch (item.kind) {
             case ItemKind::Action: {
-                foreground = kernels::TerminalForeground::Yellow;
                 const std::string_view label =
                     item.action_label.empty()
                         ? terminal_constants::ACTION_LABEL
                         : item.action_label;
-                append_segment(line, label, style, foreground);
+                append_segment(
+                    line,
+                    label,
+                    style,
+                    item.action_label_foreground
+                );
                 const std::size_t prefix_width =
                     terminal_constants::UNSELECTED_PREFIX.size() +
                     label.size();
@@ -217,7 +221,7 @@ MenuRenderResult MenuRenderer::render(
                     item.name,
                     available,
                     style,
-                    foreground
+                    item.action_name_foreground
                 );
                 break;
             }

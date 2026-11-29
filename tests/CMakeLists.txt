@@ -1,4 +1,5 @@
 set(TEST_FILES
+    test_options_state.cpp
     test_file_previewer.cpp
     test_directory_scanner.cpp
     test_process_kernel.cpp
@@ -8,6 +9,7 @@ set(TEST_FILES
     test_terminal_line_buffer.cpp
     test_menu_navigator.cpp
     test_menu_actions.cpp
+    test_menu_options.cpp
 )
 
 foreach(TEST_SRC ${TEST_FILES})

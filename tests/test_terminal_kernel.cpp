@@ -100,6 +100,22 @@ int main() {
         {
             .segments = {
                 arex::kernels::TerminalTextSegment{
+                    .text = arex::terminal_constants::OPTIONS_ACTION_LABEL,
+                    .style = arex::kernels::TerminalStyle::Bold,
+                    .foreground = arex::kernels::TerminalForeground::Magenta
+                },
+                arex::kernels::TerminalTextSegment{
+                    .text = "Options ...",
+                    .style = arex::kernels::TerminalStyle::Bold,
+                    .foreground = arex::kernels::TerminalForeground::Magenta
+                }
+            },
+            .segment_count = 2,
+            .selected = true
+        },
+        {
+            .segments = {
+                arex::kernels::TerminalTextSegment{
                     .text = arex::terminal_constants::ACTION_LABEL,
                     .style = arex::kernels::TerminalStyle::Normal,
                     .foreground = arex::kernels::TerminalForeground::Yellow
@@ -257,9 +273,10 @@ int main() {
         !lifecycle_format_valid ||
         clean_frame.find("[FILE] .gitignore_global") == std::string::npos ||
         clean_frame.find("[DIR] logs/") == std::string::npos ||
-        clean_frame.find("[ACTION] Dir Actions ...") == std::string::npos ||
-        clean_frame.find("[ACTION] More Actions ...") == std::string::npos ||
-        clean_frame.find("[ACTION] Copy /very/") == std::string::npos ||
+        clean_frame.find("[>] Dir Actions ...") == std::string::npos ||
+        clean_frame.find("[>] More Actions ...") == std::string::npos ||
+        clean_frame.find("[>] Copy /very/") == std::string::npos ||
+        clean_frame.find("[- ...] Options ...") == std::string::npos ||
         clean_frame.find("filename.txt") == std::string::npos ||
         clean_frame.find("preview-line-that-is") == std::string::npos ||
         clean_frame.find("┌─ Preview ") == std::string::npos ||
@@ -269,6 +286,9 @@ int main() {
         frame.find("\x1b[1m") == std::string::npos ||
         frame.find("\x1b[7m") != std::string::npos ||
         frame.find("\x1b[38;2;0;128;128m") == std::string::npos ||
+        frame.find(
+            arex::kernels::terminal_constants::ANSI_MAGENTA
+        ) == std::string::npos ||
         frame.find("\x1b[38;2;96;96;0m") == std::string::npos) {
         std::cerr << frame;
         std::cerr << "Terminal kernel output does not match expected formatting\n";

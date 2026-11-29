@@ -2,7 +2,7 @@
 
 [AR]ow [EX]lorer: Fast ergonomic inline terminal navigation utility driven with arrow or awsd keys.
 
-Written in C++20 with high performance techniques to make the tool very crisp and satisfying.
+Written in C++20 with hardware sympathy to make this tool run crisp and make UX **very satisfying**.
 
 No external 3rd party lib dependencies. Tested on Debian.
 
@@ -34,6 +34,13 @@ Navigate the dir tree in the terminal with arrow keys, awsd or vim keys
 
 Preview panes keep a complete border, cap their width by `PREVIEW_MAX_WIDTH`, and truncate
 long lines instead of wrapping them.
+
+Use the main-menu `Options ...` item or press `1` through `8` to toggle the eight
+header options. In the options menu, use arrow keys and Right/Enter to toggle the
+selected option. Left, Backspace, or Escape closes the options menu.
+
+The `8`/`Preview` toggle hides the preview pane. With the pane hidden, the menu
+uses the remaining terminal height.
 
 ![Directory browsing preview](media/screenshot-1.jpg)
 ![Directory navigation preview](media/screenshot-2.jpg)

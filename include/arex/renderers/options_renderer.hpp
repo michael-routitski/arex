@@ -10,6 +10,7 @@
 namespace arex {
 
 struct OptionItem {
+    std::string_view key{};
     std::string_view label{};
     bool enabled{false};
 };

@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <vector>
+#include <arex/options_state.hpp>
 
 namespace arex {
 
@@ -16,7 +17,9 @@ enum class MenuEventType : std::uint8_t {
     Exit,
     OpenFileActions,
     OpenDirectoryActions,
-    CloseActions
+    CloseActions,
+    OpenOptions,
+    CloseOptions
 };
 
 struct MenuEvent {
@@ -49,6 +52,7 @@ public:
     [[nodiscard]] std::vector<DirectoryItem>& scanned_items() noexcept;
     [[nodiscard]] RenderState& render_state() noexcept;
     [[nodiscard]] std::size_t& selected_index() noexcept;
+    [[nodiscard]] OptionsState& options_state() noexcept;
 
 private:
     void update_render_menu();

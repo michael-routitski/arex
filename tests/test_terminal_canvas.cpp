@@ -1,6 +1,7 @@
 #include <arex/terminal_canvas.hpp>
 #include <arex/terminal_constants.hpp>
 
+#include <cassert>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -16,6 +17,19 @@ int main() {
     std::cout << "Terminal canvas output capture is not implemented on Windows\n";
     return 0;
 #else
+    arex::TerminalCanvas layout_canvas;
+    arex::RenderState layout_state;
+    const arex::TerminalLayout preview_layout =
+        layout_canvas.calculate_layout(layout_state);
+    assert(preview_layout.preview_rows > 0);
+
+    layout_state.options.set(arex::OptionIndex::Preview, false);
+    const arex::TerminalLayout hidden_preview_layout =
+        layout_canvas.calculate_layout(layout_state);
+    assert(hidden_preview_layout.preview_rows == 0);
+    assert(hidden_preview_layout.menu_rows >
+           preview_layout.menu_rows);
+
     char capture_path[] = "/tmp/arex-terminal-canvas-test-XXXXXX";
     const int capture_fd = ::mkstemp(capture_path);
     if (capture_fd < 0) {

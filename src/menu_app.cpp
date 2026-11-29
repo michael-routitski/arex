@@ -14,6 +14,11 @@ MenuApp::MenuApp()
           _navigator.scanned_items(),
           _navigator.selected_index(),
           _navigator.render_state()
+      ),
+      _options(
+          _navigator.options_state(),
+          _navigator.selected_index(),
+          _navigator.render_state()
       ) {}
 
 int MenuApp::run(int argc, char** argv) {
@@ -52,7 +57,9 @@ int MenuApp::run(int argc, char** argv) {
         const MenuEvent event =
             _mode == MenuMode::Navigation
                 ? _navigator.handle_key(key)
-                : _actions.handle_key(key);
+                : _mode == MenuMode::Options
+                    ? _options.handle_key(key)
+                    : _actions.handle_key(key);
 
         if (event.type == MenuEventType::OpenFileActions) {
             _actions.open_file(event.target);
@@ -61,6 +68,12 @@ int MenuApp::run(int argc, char** argv) {
             _actions.open_directory(event.target);
             _mode = MenuMode::DirectoryActions;
         } else if (event.type == MenuEventType::CloseActions) {
+            _navigator.refresh();
+            _mode = MenuMode::Navigation;
+        } else if (event.type == MenuEventType::OpenOptions) {
+            _options.open();
+            _mode = MenuMode::Options;
+        } else if (event.type == MenuEventType::CloseOptions) {
             _navigator.refresh();
             _mode = MenuMode::Navigation;
         } else if (event.type == MenuEventType::Exit) {

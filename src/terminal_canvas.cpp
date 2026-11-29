@@ -73,10 +73,12 @@ TerminalLayout TerminalCanvas::calculate_layout(
     const std::size_t status_rows = state.status_message.empty()
         ? std::size_t{0}
         : std::size_t{1};
-    constexpr std::size_t reserved_fixed_rows =
+    const bool preview_enabled =
+        state.options.is_enabled(OptionIndex::Preview);
+    const std::size_t reserved_fixed_rows =
         fixed_options_header_rows +
         fixed_location_header_rows +
-        preview_separator_rows;
+        (preview_enabled ? preview_separator_rows : std::size_t{0});
     const std::size_t layout_fixed_rows =
         reserved_fixed_rows + status_rows;
 
@@ -85,7 +87,9 @@ TerminalLayout TerminalCanvas::calculate_layout(
             ? current_lines - layout_fixed_rows
             : 0;
     const std::size_t preview_rows =
-        available_content_rows / 3;
+        preview_enabled
+            ? available_content_rows / 3
+            : std::size_t{0};
     const std::size_t menu_rows =
         available_content_rows - preview_rows;
 
@@ -130,16 +134,19 @@ void TerminalCanvas::render(RenderState& state) {
 
     (void)_options_header_renderer.render(
         _line_buffer,
-        layout.terminal.cols
+        layout.terminal.cols,
+        state.options
     );
 
-    (void)_preview_renderer.render(
-        _line_buffer,
-        std::span<const std::string>(state.preview_lines),
-        state.preview_overflow,
-        layout.terminal,
-        layout.preview_rows
-    );
+    if (state.options.is_enabled(OptionIndex::Preview)) {
+        (void)_preview_renderer.render(
+            _line_buffer,
+            std::span<const std::string>(state.preview_lines),
+            state.preview_overflow,
+            layout.terminal,
+            layout.preview_rows
+        );
+    }
 
     (void)_location_header_renderer.render(
         _line_buffer,
@@ -147,20 +154,32 @@ void TerminalCanvas::render(RenderState& state) {
         layout.terminal.cols
     );
 
-    const MenuRenderResult menu_result =
-        _menu_renderer.render(
+    if (state.options_menu_visible) {
+        (void)_options_renderer.render(
             _line_buffer,
-            std::span<const MenuItem>(state.menu_items),
+            std::span<const OptionItem>(
+                state.options_items.data(),
+                state.options_item_count
+            ),
             state.selected_index,
-            layout.menu_rows,
-            state.menu_viewport_start_override,
-            state.menu_viewport_start,
-            layout.terminal.cols
+            layout.menu_rows
         );
+    } else {
+        const MenuRenderResult menu_result =
+            _menu_renderer.render(
+                _line_buffer,
+                std::span<const MenuItem>(state.menu_items),
+                state.selected_index,
+                layout.menu_rows,
+                state.menu_viewport_start_override,
+                state.menu_viewport_start,
+                layout.terminal.cols
+            );
 
-    state.menu_viewport_start_override = false;
-    state.menu_viewport_start = menu_result.viewport.start;
-    state.menu_viewport_end = menu_result.viewport.end;
+        state.menu_viewport_start_override = false;
+        state.menu_viewport_start = menu_result.viewport.start;
+        state.menu_viewport_end = menu_result.viewport.end;
+    }
 
     append_status(state.status_message);
 

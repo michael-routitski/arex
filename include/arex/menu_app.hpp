@@ -2,6 +2,7 @@
 #define AREX_MENU_APP_HPP
 
 #include <arex/menu_actions.hpp>
+#include <arex/menu_options.hpp>
 #include <arex/menu_navigator.hpp>
 
 namespace arex {
@@ -9,7 +10,8 @@ namespace arex {
 enum class MenuMode : std::uint8_t {
     Navigation = 0,
     FileActions,
-    DirectoryActions
+    DirectoryActions,
+    Options
 };
 
 class MenuApp {
@@ -22,6 +24,7 @@ public:
 private:
     MenuNavigator _navigator;
     MenuActions _actions;
+    MenuOptions _options;
     MenuMode _mode{MenuMode::Navigation};
 };
 

@@ -7,8 +7,7 @@
 #include <arex/kernels/terminal_kernel.hpp>
 #include <arex/terminal_constants.hpp>
 
-#include <iostream>
-#include <limits>
+#include <new>
 #include <string>
 #include <string_view>
 
@@ -91,31 +90,54 @@ inline bool execute_foreground_command(
         terminal_kernel.write_line(error_line);
     }
 
-    static constexpr std::string_view prompt_message =
-        "Press ENTER to return to menu";
+    new (&context.keyboard_kernel) kernels::KeyboardKernel();
+
+    const kernels::TerminalLine blank_line{};
+    terminal_kernel.write_line(blank_line);
+
+    static constexpr std::string_view separator =
+        "-------------------------------";
+    kernels::TerminalLine separator_line{
+        .segments = {
+            kernels::TerminalTextSegment{
+                .text = separator,
+                .style = kernels::TerminalStyle::Normal,
+                .foreground = kernels::TerminalForeground::Yellow
+            }
+        },
+        .segment_count = 1,
+        .selected = false
+    };
+    terminal_kernel.write_line(separator_line);
+
+    static constexpr std::string_view prompt_before =
+        "Press ";
+    static constexpr std::string_view prompt_key = "any key";
+    static constexpr std::string_view prompt_after =
+        " to return to menu";
     kernels::TerminalLine prompt_line{
         .segments = {
             kernels::TerminalTextSegment{
-                .text = terminal_constants::INFO_PREFIX,
-                .style = kernels::TerminalStyle::Dim,
+                .text = prompt_before,
+                .style = kernels::TerminalStyle::Normal,
                 .foreground = kernels::TerminalForeground::Default
             },
             kernels::TerminalTextSegment{
-                .text = prompt_message,
-                .style = kernels::TerminalStyle::Dim,
+                .text = prompt_key,
+                .style = kernels::TerminalStyle::Bold,
+                .foreground = kernels::TerminalForeground::Yellow
+            },
+            kernels::TerminalTextSegment{
+                .text = prompt_after,
+                .style = kernels::TerminalStyle::Normal,
                 .foreground = kernels::TerminalForeground::Default
             }
         },
-        .segment_count = 2,
+        .segment_count = 3,
         .selected = false
     };
     terminal_kernel.write_line(prompt_line);
-    std::cin.ignore(
-        std::numeric_limits<std::streamsize>::max(),
-        '\n'
-    );
-
-    new (&context.keyboard_kernel) kernels::KeyboardKernel();
+    (void)context.keyboard_kernel.read_key_blocking();
     context.canvas.enter_alternate_screen();
     context.render_state.status_message =
         "[FINISHED] Exited action: " + action.label;

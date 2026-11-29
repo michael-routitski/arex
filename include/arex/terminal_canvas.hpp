@@ -9,6 +9,7 @@
 #include <arex/renderers/preview_renderer.hpp>
 #include <arex/terminal_line_buffer.hpp>
 #include <arex/terminal_constants.hpp>
+#include <arex/options_state.hpp>
 
 #include <cstdint>
 #include <string>
@@ -33,9 +34,16 @@ struct MenuItem {
     ItemKind kind{ItemKind::File};
     std::uintmax_t file_size{0};
     std::string_view action_label{};
+    kernels::TerminalForeground action_label_foreground{
+        kernels::TerminalForeground::Yellow
+    };
+    kernels::TerminalForeground action_name_foreground{
+        kernels::TerminalForeground::Default
+    };
 };
 
 struct RenderState {
+    OptionsState options;
     std::vector<std::string> preview_lines;
     bool preview_overflow{false};
     std::vector<MenuItem> menu_items;
@@ -45,6 +53,9 @@ struct RenderState {
     bool menu_viewport_start_override{false};
     std::string current_path;
     std::string status_message;
+    bool options_menu_visible{false};
+    std::array<OptionItem, 8> options_items{};
+    std::size_t options_item_count{8};
 };
 
 struct TerminalLayout {
@@ -75,11 +86,11 @@ public:
 
     /// Renders state with automatic menu scrolling bounded to current terminal height.
     void render(RenderState& state);
-
-private:
     [[nodiscard]] TerminalLayout calculate_layout(
         const RenderState& state
     ) const noexcept;
+
+private:
     void append_status(std::string_view status_message) noexcept;
 
     TerminalLineBuffer _line_buffer;

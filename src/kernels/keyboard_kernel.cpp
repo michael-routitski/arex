@@ -70,6 +70,14 @@ KeyCode KeyboardKernel::read_key_nonblocking() {
         case '\r': return KeyCode::Enter;
         case 127:
         case '\b': return KeyCode::Backspace;
+        case '1': return KeyCode::One;
+        case '2': return KeyCode::Two;
+        case '3': return KeyCode::Three;
+        case '4': return KeyCode::Four;
+        case '5': return KeyCode::Five;
+        case '6': return KeyCode::Six;
+        case '7': return KeyCode::Seven;
+        case '8': return KeyCode::Eight;
         default: break;
     }
 

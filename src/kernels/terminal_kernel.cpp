@@ -147,6 +147,11 @@ void TerminalKernel::append_segment(
                         terminal_constants::ANSI_DIM_YELLOW
                     );
                     break;
+                case TerminalForeground::Magenta:
+                    append_output(
+                        terminal_constants::ANSI_MAGENTA
+                    );
+                    break;
                 case TerminalForeground::Red:
                     append_output(
                         terminal_constants::ANSI_RED
@@ -174,6 +179,11 @@ void TerminalKernel::append_segment(
                 case TerminalForeground::Yellow:
                     append_output(
                         terminal_constants::ANSI_DIMMER_YELLOW
+                    );
+                    break;
+                case TerminalForeground::Magenta:
+                    append_output(
+                        terminal_constants::ANSI_MAGENTA
                     );
                     break;
                 case TerminalForeground::Red:
@@ -204,6 +214,11 @@ void TerminalKernel::append_segment(
                 case TerminalForeground::Yellow:
                     append_output(
                         terminal_constants::ANSI_YELLOW
+                    );
+                    break;
+                case TerminalForeground::Magenta:
+                    append_output(
+                        terminal_constants::ANSI_MAGENTA
                     );
                     break;
                 case TerminalForeground::Red:

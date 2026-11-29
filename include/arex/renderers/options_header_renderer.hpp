@@ -2,6 +2,7 @@
 #define AREX_RENDERERS_OPTIONS_HEADER_RENDERER_HPP
 
 #include <arex/terminal_line_buffer.hpp>
+#include <arex/options_state.hpp>
 
 #include <array>
 #include <cstddef>
@@ -14,6 +15,11 @@ public:
     [[nodiscard]] std::size_t render(
         TerminalLineBuffer& buffer,
         std::size_t terminal_cols
+    ) noexcept;
+    [[nodiscard]] std::size_t render(
+        TerminalLineBuffer& buffer,
+        std::size_t terminal_cols,
+        const OptionsState& state
     ) noexcept;
 
 private:

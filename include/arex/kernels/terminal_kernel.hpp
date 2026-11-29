@@ -22,6 +22,7 @@ enum class TerminalForeground : std::uint8_t {
     Cyan,
     Green,
     Yellow,
+    Magenta,
     Red
 };
 
@@ -37,7 +38,7 @@ struct TerminalTextSegment {
 };
 
 struct TerminalLine {
-    std::array<TerminalTextSegment, 6> segments{};
+    std::array<TerminalTextSegment, 16> segments{};
     std::size_t segment_count{0};
     bool selected{false};
     TerminalBackground background{TerminalBackground::Default};
@@ -63,6 +64,7 @@ inline constexpr std::string_view ANSI_CYAN = "\x1b[36m";
 inline constexpr std::string_view ANSI_GREEN = "\x1b[32m";
 inline constexpr std::string_view ANSI_RED = "\x1b[31m";
 inline constexpr std::string_view ANSI_YELLOW = "\x1b[33m";
+inline constexpr std::string_view ANSI_MAGENTA = "\x1b[35m";
 inline constexpr std::string_view ANSI_DARK_GREY_BACKGROUND =
     "\x1b[48;2;48;48;48m";
 inline constexpr std::string_view ANSI_DIM_TEXT = "\x1b[38;2;160;160;160m";

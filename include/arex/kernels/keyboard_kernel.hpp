@@ -19,6 +19,14 @@ enum class KeyCode : std::uint8_t {
     End,
     PageUp,
     PageDown,
+    One,
+    Two,
+    Three,
+    Four,
+    Five,
+    Six,
+    Seven,
+    Eight,
     Unknown
 };
 
