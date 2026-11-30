@@ -25,6 +25,17 @@ struct DirectorySizeEvent {
     };
     std::filesystem::path path{};
     std::uint64_t size{0};
+    std::uint32_t max_depth{0};
+    std::uint32_t subdirectory_count{0};
+    std::uint32_t file_count{0};
+};
+
+struct DirectoryMetadataCache {
+    std::uint64_t size{0};
+    std::uint32_t max_depth{0};
+    std::uint32_t subdirectory_count{0};
+    std::uint32_t file_count{0};
+    std::uint8_t ready{0};
 };
 
 using DirectorySizeCallback =

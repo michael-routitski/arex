@@ -1,11 +1,16 @@
 #include <arex/directory_scanner.hpp>
 
 #include <algorithm>
+#include <array>
+#include <ctime>
 #include <cstddef>
 #include <cstring>
 #include <dirent.h>
+#include <fcntl.h>
+#include <linux/stat.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <utility>
 
 namespace arex {
 
@@ -36,6 +41,137 @@ inline FileType resolve_stat_fallback(const char* base_path, const char* name) {
     return FileType::Other;
 }
 
+void format_timestamp(
+    std::int64_t seconds,
+    std::array<char, 17>& out
+) noexcept {
+    out.fill('\0');
+    if (seconds <= 0) {
+        return;
+    }
+
+    const std::time_t time_value =
+        static_cast<std::time_t>(seconds);
+    std::tm local{};
+    if (::localtime_r(&time_value, &local) == nullptr) {
+        return;
+    }
+    (void)::strftime(
+        out.data(),
+        out.size(),
+        "%Y-%m-%d %H:%M",
+        &local
+    );
+}
+
+void collect_immediate_metadata(
+    int directory_fd,
+    const char* name,
+    DirectoryItem& item
+) noexcept {
+    item.attributes.fill('\0');
+    item.created_text.fill('\0');
+    item.modified_text.fill('\0');
+    item.file_size = 0;
+
+    struct stat stat_buffer{};
+    if (::fstatat(
+            directory_fd,
+            name,
+            &stat_buffer,
+            AT_SYMLINK_NOFOLLOW
+        ) != 0) {
+        return;
+    }
+    if (S_ISREG(stat_buffer.st_mode) &&
+        stat_buffer.st_size >= 0) {
+        item.file_size =
+            static_cast<std::uintmax_t>(
+                stat_buffer.st_size
+            );
+    }
+
+    char type_character = '?';
+    if (S_ISDIR(stat_buffer.st_mode)) {
+        type_character = 'd';
+    } else if (S_ISREG(stat_buffer.st_mode)) {
+        type_character = '-';
+    } else if (S_ISLNK(stat_buffer.st_mode)) {
+        type_character = 'l';
+    } else if (S_ISCHR(stat_buffer.st_mode)) {
+        type_character = 'c';
+    } else if (S_ISBLK(stat_buffer.st_mode)) {
+        type_character = 'b';
+    } else if (S_ISFIFO(stat_buffer.st_mode)) {
+        type_character = 'p';
+    } else if (S_ISSOCK(stat_buffer.st_mode)) {
+        type_character = 's';
+    }
+
+    item.attributes[0] = type_character;
+    item.attributes[1] =
+        (stat_buffer.st_mode & S_IRUSR) != 0 ? 'r' : '-';
+    item.attributes[2] =
+        (stat_buffer.st_mode & S_IWUSR) != 0 ? 'w' : '-';
+    item.attributes[3] =
+        (stat_buffer.st_mode & S_IXUSR) != 0 ? 'x' : '-';
+    item.attributes[4] =
+        (stat_buffer.st_mode & S_IRGRP) != 0 ? 'r' : '-';
+    item.attributes[5] =
+        (stat_buffer.st_mode & S_IWGRP) != 0 ? 'w' : '-';
+    item.attributes[6] =
+        (stat_buffer.st_mode & S_IXGRP) != 0 ? 'x' : '-';
+    item.attributes[7] =
+        (stat_buffer.st_mode & S_IROTH) != 0 ? 'r' : '-';
+    item.attributes[8] =
+        (stat_buffer.st_mode & S_IWOTH) != 0 ? 'w' : '-';
+    item.attributes[9] =
+        (stat_buffer.st_mode & S_IXOTH) != 0 ? 'x' : '-';
+    item.attributes[10] = '\0';
+
+    if ((stat_buffer.st_mode & S_ISUID) != 0) {
+        item.attributes[3] =
+            item.attributes[3] == 'x' ? 's' : 'S';
+    }
+    if ((stat_buffer.st_mode & S_ISGID) != 0) {
+        item.attributes[6] =
+            item.attributes[6] == 'x' ? 's' : 'S';
+    }
+    if ((stat_buffer.st_mode & S_ISVTX) != 0) {
+        item.attributes[9] =
+            item.attributes[9] == 'x' ? 't' : 'T';
+    }
+
+    std::int64_t created_seconds =
+        static_cast<std::int64_t>(stat_buffer.st_ctime);
+#if defined(__linux__)
+    struct statx statx_buffer{};
+    if (::statx(
+            directory_fd,
+            name,
+            AT_SYMLINK_NOFOLLOW,
+            STATX_BTIME,
+            &statx_buffer
+        ) == 0 &&
+        (statx_buffer.stx_mask & STATX_BTIME) != 0 &&
+        statx_buffer.stx_btime.tv_sec >= 0) {
+        created_seconds =
+            static_cast<std::int64_t>(
+                statx_buffer.stx_btime.tv_sec
+            );
+    }
+#endif
+
+    format_timestamp(
+        created_seconds,
+        item.created_text
+    );
+    format_timestamp(
+        static_cast<std::int64_t>(stat_buffer.st_mtime),
+        item.modified_text
+    );
+}
+
 } // namespace
 
 DirectoryScanner::DirectoryScanner(std::size_t initial_item_capacity) {
@@ -51,6 +187,7 @@ bool DirectoryScanner::scan(const std::filesystem::path& path, std::vector<Direc
     if (!dir_ptr) {
         return false;
     }
+    const int directory_fd = ::dirfd(dir_ptr);
 
     struct dirent* entry = nullptr;
 
@@ -71,10 +208,16 @@ bool DirectoryScanner::scan(const std::filesystem::path& path, std::vector<Direc
             type = resolve_stat_fallback(path_str.c_str(), name);
         }
 
-        out_items.push_back(DirectoryItem{
+        DirectoryItem item{
             .name = std::string(name),
             .type = type
-        });
+        };
+        collect_immediate_metadata(
+            directory_fd,
+            name,
+            item
+        );
+        out_items.push_back(std::move(item));
     }
 
     ::closedir(dir_ptr);

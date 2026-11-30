@@ -20,6 +20,9 @@ int main() {
          navigator.render_state().menu_items) {
         if (item.kind == arex::ItemKind::Directory) {
             saw_directory = true;
+            assert(item.attributes[0] != '\0');
+            assert(item.created_text[0] != '\0');
+            assert(item.modified_text[0] != '\0');
             assert(item.directory_size_status ==
                    arex::DirectorySizeStatus::Waiting ||
                    item.directory_size_status ==
@@ -42,11 +45,28 @@ int main() {
 
     if (first_directory_index <
         navigator.scanned_items().size()) {
+        bool saw_scanner_change = false;
         for (std::size_t i = 0; i < 1000; ++i) {
-            (void)navigator.poll_directory_size_updates();
+            if (navigator.poll_directory_size_updates()) {
+                saw_scanner_change = true;
+            }
             std::this_thread::sleep_for(
                 std::chrono::milliseconds(1)
             );
+        }
+        assert(saw_scanner_change);
+
+        for (const arex::MenuItem& item :
+             navigator.render_state().menu_items) {
+            if (item.kind == arex::ItemKind::Directory &&
+                item.directory_size_status ==
+                    arex::DirectorySizeStatus::Ready) {
+                assert(item.directory_depth_status ==
+                       arex::DirectorySizeStatus::Ready);
+                assert(item.directory_count_status ==
+                       arex::DirectorySizeStatus::Ready);
+                break;
+            }
         }
 
         const std::string first_directory_name =
@@ -77,9 +97,15 @@ int main() {
         assert(returned_directory_is_ready);
     }
 
-    navigator.handle_key(arex::kernels::KeyCode::Two);
+    navigator.handle_key(arex::kernels::KeyCode::One);
     assert(!navigator.render_state().options.is_enabled(
-               arex::OptionIndex::DirSize
+               arex::OptionIndex::Size
+           ));
+    assert(navigator.render_state().options.is_enabled(
+               arex::OptionIndex::DirDepth
+           ));
+    assert(navigator.render_state().options.is_enabled(
+               arex::OptionIndex::DirCount
            ));
     for (const arex::MenuItem& item :
          navigator.render_state().menu_items) {
@@ -90,9 +116,9 @@ int main() {
         }
     }
 
-    navigator.handle_key(arex::kernels::KeyCode::Two);
+    navigator.handle_key(arex::kernels::KeyCode::One);
     assert(navigator.render_state().options.is_enabled(
-               arex::OptionIndex::DirSize
+               arex::OptionIndex::Size
            ));
     for (const arex::MenuItem& item :
          navigator.render_state().menu_items) {
@@ -105,6 +131,95 @@ int main() {
     }
 
     (void)navigator.poll_directory_size_updates();
+
+    navigator.handle_key(arex::kernels::KeyCode::Four);
+    assert(!navigator.render_state().options.is_enabled(
+               arex::OptionIndex::Attributes
+           ));
+    for (const arex::MenuItem& item :
+         navigator.render_state().menu_items) {
+        if (item.kind == arex::ItemKind::Directory ||
+            item.kind == arex::ItemKind::File) {
+            assert(item.attributes[0] == '\0');
+        }
+    }
+    navigator.handle_key(arex::kernels::KeyCode::Four);
+
+    navigator.handle_key(arex::kernels::KeyCode::Five);
+    assert(!navigator.render_state().options.is_enabled(
+               arex::OptionIndex::Created
+           ));
+    for (const arex::MenuItem& item :
+         navigator.render_state().menu_items) {
+        if (item.kind == arex::ItemKind::Directory ||
+            item.kind == arex::ItemKind::File) {
+            assert(item.created_text[0] == '\0');
+        }
+    }
+    navigator.handle_key(arex::kernels::KeyCode::Five);
+
+    navigator.handle_key(arex::kernels::KeyCode::Six);
+    assert(!navigator.render_state().options.is_enabled(
+               arex::OptionIndex::Modified
+           ));
+    for (const arex::MenuItem& item :
+         navigator.render_state().menu_items) {
+        if (item.kind == arex::ItemKind::Directory ||
+            item.kind == arex::ItemKind::File) {
+            assert(item.modified_text[0] == '\0');
+        }
+    }
+    navigator.handle_key(arex::kernels::KeyCode::Six);
+
+    navigator.handle_key(arex::kernels::KeyCode::Two);
+    assert(!navigator.render_state().options.is_enabled(
+               arex::OptionIndex::DirDepth
+           ));
+    for (const arex::MenuItem& item :
+         navigator.render_state().menu_items) {
+        if (item.kind == arex::ItemKind::Directory) {
+            assert(item.directory_depth_status ==
+                   arex::DirectorySizeStatus::None);
+        }
+    }
+    navigator.handle_key(arex::kernels::KeyCode::Two);
+    assert(navigator.render_state().options.is_enabled(
+               arex::OptionIndex::DirDepth
+           ));
+    for (const arex::MenuItem& item :
+         navigator.render_state().menu_items) {
+        if (item.kind == arex::ItemKind::Directory) {
+            assert(item.directory_depth_status ==
+                   arex::DirectorySizeStatus::Waiting ||
+                   item.directory_depth_status ==
+                   arex::DirectorySizeStatus::Ready);
+        }
+    }
+
+    navigator.handle_key(arex::kernels::KeyCode::Three);
+    assert(!navigator.render_state().options.is_enabled(
+               arex::OptionIndex::DirCount
+           ));
+    for (const arex::MenuItem& item :
+         navigator.render_state().menu_items) {
+        if (item.kind == arex::ItemKind::Directory) {
+            assert(item.directory_count_status ==
+                   arex::DirectorySizeStatus::None);
+        }
+    }
+    navigator.handle_key(arex::kernels::KeyCode::Three);
+    assert(navigator.render_state().options.is_enabled(
+               arex::OptionIndex::DirCount
+           ));
+    for (const arex::MenuItem& item :
+         navigator.render_state().menu_items) {
+        if (item.kind == arex::ItemKind::Directory) {
+            assert(item.directory_count_status ==
+                   arex::DirectorySizeStatus::Waiting ||
+                   item.directory_count_status ==
+                   arex::DirectorySizeStatus::Ready);
+        }
+    }
 
     const arex::MenuItem& directory_actions_entry =
         navigator.render_state().menu_items[
@@ -168,11 +283,11 @@ int main() {
     assert(navigator.selected_index() == 0);
     assert(!navigator.render_state().menu_viewport_start_override);
 
-    navigator.handle_key(arex::kernels::KeyCode::Eight);
+    navigator.handle_key(arex::kernels::KeyCode::Seven);
     assert(!navigator.render_state().options.is_enabled(
                arex::OptionIndex::Preview
            ));
-    navigator.handle_key(arex::kernels::KeyCode::Eight);
+    navigator.handle_key(arex::kernels::KeyCode::Seven);
     assert(navigator.render_state().options.is_enabled(
                arex::OptionIndex::Preview
            ));

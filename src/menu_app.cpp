@@ -57,10 +57,14 @@ int MenuApp::run(int argc, char** argv) {
     std::chrono::steady_clock::time_point
         last_scanner_redraw =
             std::chrono::steady_clock::now();
+    bool scanner_redraw_pending = false;
 
     while (_navigator.running()) {
         const bool scanner_changed =
             _navigator.poll_directory_size_updates();
+        if (scanner_changed) {
+            scanner_redraw_pending = true;
+        }
         bool should_render = false;
 
         const kernels::KeyCode key =
@@ -103,19 +107,23 @@ int MenuApp::run(int argc, char** argv) {
                 key == kernels::KeyCode::Escape) {
                 break;
             }
+            if (should_render) {
+                scanner_redraw_pending = false;
+            }
         } else {
             std::this_thread::sleep_for(
                 std::chrono::milliseconds(1)
             );
         }
 
-        if (scanner_changed) {
+        if (scanner_redraw_pending) {
             const auto now =
                 std::chrono::steady_clock::now();
             if (now - last_scanner_redraw >=
                 scanner_frame_interval) {
                 should_render = true;
                 last_scanner_redraw = now;
+                scanner_redraw_pending = false;
             }
         }
 

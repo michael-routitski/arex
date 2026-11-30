@@ -6,6 +6,9 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
+#include <cstring>
+#include <system_error>
 
 namespace arex {
 
@@ -86,46 +89,154 @@ void append_middle_truncated(
     );
 }
 
-void append_directory_size(
+struct FormattedVariableMetadata {
+    std::array<char, 96> text{};
+    std::size_t length{0};
+};
+
+void append_variable_text(
+    FormattedVariableMetadata& formatted,
+    std::string_view text
+) noexcept {
+    if (text.size() <= formatted.text.size() - formatted.length) {
+        std::memcpy(
+            formatted.text.data() + formatted.length,
+            text.data(),
+            text.size()
+        );
+        formatted.length += text.size();
+    }
+}
+
+void append_variable_uint(
+    FormattedVariableMetadata& formatted,
+    std::uint32_t value
+) noexcept {
+    char digits[16]{};
+    char* digits_end = digits + sizeof(digits);
+    const std::to_chars_result result =
+        std::to_chars(digits, digits_end, value);
+    if (result.ec != std::errc{}) {
+        return;
+    }
+    append_variable_text(
+        formatted,
+        std::string_view(
+            digits,
+            static_cast<std::size_t>(result.ptr - digits)
+        )
+    );
+}
+
+void append_variable_field_separator(
+    FormattedVariableMetadata& formatted,
+    bool& has_field
+) noexcept {
+    if (has_field) {
+        append_variable_text(formatted, ", ");
+    } else {
+        has_field = true;
+    }
+}
+
+[[nodiscard]] bool append_variable_metadata(
     kernels::TerminalLine& line,
     const MenuItem& item,
     kernels::TerminalStyle style,
     kernels::TerminalForeground foreground
 ) noexcept {
-    if (item.directory_size_status ==
-        DirectorySizeStatus::Waiting) {
-        append_segment(
-            line,
-            terminal_constants::WAITING_DIR_SIZE_LABEL,
-            style,
-            foreground
-        );
-        return;
-    }
-    if (item.directory_size_status !=
-        DirectorySizeStatus::Ready) {
-        return;
-    }
-
     thread_local std::array<
-        FormattedSize,
+        FormattedVariableMetadata,
         64
     > formatted_slots{};
     thread_local std::size_t formatted_slot{0};
-    FormattedSize& formatted =
+    FormattedVariableMetadata& formatted =
         formatted_slots[formatted_slot];
     formatted_slot =
         (formatted_slot + 1) %
         formatted_slots.size();
 
-    formatted =
-        format_size_fixed(item.directory_size);
-    append_segment(
-        line,
-        "[",
-        style,
-        foreground
-    );
+    formatted.length = 0;
+    append_variable_text(formatted, "   [");
+    bool has_field = false;
+
+    if (item.kind == ItemKind::File &&
+        item.file_size_visible) {
+        append_variable_field_separator(formatted, has_field);
+        const FormattedSize size =
+            format_size_fixed(item.file_size);
+        append_variable_text(
+            formatted,
+            std::string_view(
+                size.text.data(),
+                size.length
+            )
+        );
+    } else if (item.kind == ItemKind::Directory) {
+        if (item.directory_size_status !=
+            DirectorySizeStatus::None) {
+            append_variable_field_separator(formatted, has_field);
+            if (item.directory_size_status ==
+                DirectorySizeStatus::Waiting) {
+                append_variable_text(formatted, "...");
+            } else {
+                const FormattedSize size =
+                    format_size_fixed(
+                        item.directory_size
+                    );
+                append_variable_text(
+                    formatted,
+                    std::string_view(
+                        size.text.data(),
+                        size.length
+                    )
+                );
+            }
+        }
+
+        if (item.directory_depth_status !=
+            DirectorySizeStatus::None) {
+            append_variable_field_separator(formatted, has_field);
+            if (item.directory_depth_status ==
+                DirectorySizeStatus::Waiting) {
+                append_variable_text(formatted, "D:...");
+            } else {
+                append_variable_text(formatted, "D:");
+                append_variable_uint(
+                    formatted,
+                    item.directory_max_depth
+                );
+            }
+        }
+
+        if (item.directory_count_status !=
+            DirectorySizeStatus::None) {
+            append_variable_field_separator(formatted, has_field);
+            if (item.directory_count_status ==
+                DirectorySizeStatus::Waiting) {
+                append_variable_text(
+                    formatted,
+                    "D:... F:..."
+                );
+            } else {
+                append_variable_text(formatted, "D:");
+                append_variable_uint(
+                    formatted,
+                    item.directory_subdirectory_count
+                );
+                append_variable_text(formatted, " F:");
+                append_variable_uint(
+                    formatted,
+                    item.directory_file_count
+                );
+            }
+        }
+    }
+
+    if (!has_field) {
+        return false;
+    }
+    append_variable_text(formatted, "]");
     append_segment(
         line,
         std::string_view(
@@ -135,12 +246,64 @@ void append_directory_size(
         style,
         foreground
     );
-    append_segment(
-        line,
-        "] ",
-        style,
-        foreground
-    );
+    return true;
+}
+
+void append_immediate_metadata(
+    kernels::TerminalLine& line,
+    const MenuItem& item,
+    kernels::TerminalForeground foreground
+) noexcept {
+    if (item.attributes_visible) {
+        if (item.attributes[0] == '\0') {
+            append_segment(line, "          ", kernels::TerminalStyle::Dim, foreground);
+        } else {
+        append_segment(
+            line,
+            std::string_view(
+                item.attributes.data(),
+                10
+            ),
+            kernels::TerminalStyle::Dim,
+            foreground
+        );
+        }
+        append_segment(line, "  ", kernels::TerminalStyle::Dim, foreground);
+    }
+
+    if (item.created_visible) {
+        if (item.created_text[0] == '\0') {
+            append_segment(line, "                ", kernels::TerminalStyle::Dim, foreground);
+        } else {
+        append_segment(
+            line,
+            std::string_view(
+                item.created_text.data(),
+                16
+            ),
+            kernels::TerminalStyle::Dim,
+            foreground
+        );
+        }
+        append_segment(line, "  ", kernels::TerminalStyle::Dim, foreground);
+    }
+
+    if (item.modified_visible) {
+        if (item.modified_text[0] == '\0') {
+            append_segment(line, "                ", kernels::TerminalStyle::Dim, foreground);
+        } else {
+        append_segment(
+            line,
+            std::string_view(
+                item.modified_text.data(),
+                16
+            ),
+            kernels::TerminalStyle::Dim,
+            foreground
+        );
+        }
+        append_segment(line, "  ", kernels::TerminalStyle::Dim, foreground);
+    }
 }
 
 kernels::TerminalStyle menu_style(
@@ -284,7 +447,7 @@ MenuRenderResult MenuRenderer::render(
                 );
                 break;
             }
-            case ItemKind::Directory:
+            case ItemKind::Directory: {
                 foreground = kernels::TerminalForeground::Cyan;
                 append_segment(
                     line,
@@ -292,10 +455,10 @@ MenuRenderResult MenuRenderer::render(
                     style,
                     foreground
                 );
-                append_directory_size(
+                append_segment(line, " ", style, foreground);
+                append_immediate_metadata(
                     line,
                     item,
-                    style,
                     foreground
                 );
                 append_segment(
@@ -305,7 +468,14 @@ MenuRenderResult MenuRenderer::render(
                     foreground
                 );
                 append_segment(line, "/", style, foreground);
+                (void)append_variable_metadata(
+                    line,
+                    item,
+                    style,
+                    foreground
+                );
                 break;
+            }
             case ItemKind::File:
             default:
                 foreground = kernels::TerminalForeground::Green;
@@ -315,9 +485,20 @@ MenuRenderResult MenuRenderer::render(
                     style,
                     foreground
                 );
+                append_immediate_metadata(
+                    line,
+                    item,
+                    foreground
+                );
                 append_segment(
                     line,
                     item.name,
+                    style,
+                    foreground
+                );
+                (void)append_variable_metadata(
+                    line,
+                    item,
                     style,
                     foreground
                 );

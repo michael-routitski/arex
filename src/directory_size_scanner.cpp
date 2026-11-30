@@ -31,6 +31,9 @@ struct DirectorySizeScanner::Implementation {
     struct DirNode {
         std::uint64_t direct_size{0};
         std::uint64_t recursive_size{0};
+        std::uint32_t max_depth{0};
+        std::uint32_t subdirectory_count{0};
+        std::uint32_t file_count{0};
         std::uint32_t parent{NULL_INDEX};
         std::uint32_t first_child{NULL_INDEX};
         std::uint32_t next_sibling{NULL_INDEX};
@@ -254,7 +257,10 @@ private:
                 .scan_id = scan_id,
                 .type = DirectorySizeEventType::Complete,
                 .path = {},
-                .size = node.recursive_size
+                .size = node.recursive_size,
+                .max_depth = node.max_depth,
+                .subdirectory_count = node.subdirectory_count,
+                .file_count = node.file_count
             });
             _is_running = false;
             _active_tasks = 0;
@@ -269,13 +275,23 @@ private:
             .scan_id = scan_id,
             .type = DirectorySizeEventType::Update,
             .path = std::filesystem::path(path),
-            .size = node.recursive_size
+            .size = node.recursive_size,
+            .max_depth = node.max_depth,
+            .subdirectory_count = node.subdirectory_count,
+            .file_count = node.file_count
         });
 
         const std::uint32_t parent = node.parent;
         if (parent != NULL_INDEX && parent < _nodes.size()) {
             DirNode& parent_node = _nodes[parent];
             parent_node.recursive_size += node.recursive_size;
+            parent_node.subdirectory_count +=
+                node.subdirectory_count + 1;
+            parent_node.file_count += node.file_count;
+            parent_node.max_depth = std::max(
+                parent_node.max_depth,
+                node.max_depth + 1
+            );
             if (parent_node.pending_children > 0) {
                 --parent_node.pending_children;
             }
@@ -389,6 +405,7 @@ private:
             }
 
             std::uint64_t direct_size = 0;
+            std::uint32_t direct_file_count = 0;
             local_names.clear();
             local_children.clear();
 
@@ -407,6 +424,9 @@ private:
                         _nodes[work.node_index];
                     node.direct_size = 0;
                     node.recursive_size = 0;
+                    node.max_depth = 0;
+                    node.subdirectory_count = 0;
+                    node.file_count = 0;
                     node.pending_children = 0;
                     finish_scan_locked(
                         work.scan_id,
@@ -464,6 +484,7 @@ private:
                             static_cast<std::uint16_t>(name_length)
                     });
                 } else if (S_ISREG(stat_buffer.st_mode)) {
+                    ++direct_file_count;
                     if (stat_buffer.st_size > 0) {
                         direct_size += static_cast<std::uint64_t>(
                             stat_buffer.st_size
@@ -488,6 +509,9 @@ private:
                 DirNode& node = _nodes[work.node_index];
                 node.direct_size = direct_size;
                 node.recursive_size = direct_size;
+                node.file_count = direct_file_count;
+                node.max_depth = 0;
+                node.subdirectory_count = 0;
                 node.pending_children =
                     static_cast<std::uint32_t>(
                         local_children.size()

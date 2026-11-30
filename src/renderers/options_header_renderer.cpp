@@ -71,15 +71,14 @@ std::size_t OptionsHeaderRenderer::render(
         return buffer.append(line) ? 1 : 0;
     }
 
-    static constexpr std::array<std::string_view, 8> option_labels{
-        "[1] FILE Size",
-        "[2] DIR Size",
-        "[3] Depth",
-        "[4] Count",
-        "[5] Attr",
-        "[6] Created",
-        "[7] Modified",
-        "[8] Preview"
+    static constexpr std::array<std::string_view, 7> option_labels{
+        "[1] Size",
+        "[2] Depth",
+        "[3] Count",
+        "[4] Attr",
+        "[5] Created",
+        "[6] Modified",
+        "[7] Preview"
     };
 
     kernels::TerminalLine line{
@@ -90,7 +89,7 @@ std::size_t OptionsHeaderRenderer::render(
     };
     std::size_t offset = 0;
     for (std::size_t i = 0;
-         i < option_labels.size() &&
+         i < OptionsState::count_value &&
          offset < terminal_cols &&
          line.segment_count < line.segments.size();
          ++i) {

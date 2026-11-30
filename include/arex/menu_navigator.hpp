@@ -91,8 +91,7 @@ private:
         std::filesystem::path,
         std::uint32_t
     > _directory_id_by_path;
-    std::vector<std::uint64_t> _directory_sizes;
-    std::vector<std::uint8_t> _directory_size_ready;
+    std::vector<DirectoryMetadataCache> _directory_metadata_cache;
     std::vector<std::size_t> _directory_menu_indices;
     std::vector<std::uint32_t> _active_directory_ids;
     std::uint32_t _next_directory_id{1};

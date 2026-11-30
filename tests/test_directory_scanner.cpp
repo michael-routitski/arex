@@ -1,21 +1,67 @@
 #include <arex/directory_scanner.hpp>
 #include <cassert>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <string>
+#include <string_view>
+#include <sys/stat.h>
 
 int main() {
+    const std::filesystem::path temp =
+        std::filesystem::temp_directory_path() /
+        ("arex_directory_metadata_" +
+         std::to_string(
+             std::chrono::steady_clock::now()
+                 .time_since_epoch()
+                 .count()
+         ));
+    std::filesystem::create_directories(temp);
+    const std::filesystem::path file = temp / "sample.txt";
+    {
+        std::ofstream stream(file);
+        stream << "metadata";
+    }
+    ::chmod(file.c_str(), 0640);
+
+    const std::filesystem::path directory = temp / "sample-dir";
+    std::filesystem::create_directory(directory);
+    ::chmod(directory.c_str(), 0750);
+
     arex::DirectoryScanner scanner;
     std::vector<arex::DirectoryItem> items;
-
-    const bool success = scanner.scan(".", items);
+    const bool success = scanner.scan(temp, items);
     assert(success && "Directory scan failed");
     assert(!items.empty() && "Directory listing should not be empty");
 
-    std::cout << "[Scanner Test] Discovered " << items.size() << " entries:\n";
+    bool saw_file = false;
+    bool saw_directory = false;
     for (const auto& item : items) {
-        std::cout << "  " << (item.type == arex::FileType::Directory ? "[DIR]  " : "[FILE] ")
-                  << item.name << "\n";
+        assert(item.attributes[0] != '\0');
+        assert(item.attributes[10] == '\0');
+        assert(item.created_text[0] != '\0');
+        assert(item.modified_text[0] != '\0');
+        if (item.name == "sample.txt") {
+            saw_file = true;
+            assert(item.file_size == 8);
+            assert(std::string_view(
+                       item.attributes.data(),
+                       10
+                   ) == "-rw-r-----");
+        }
+        if (item.name == "sample-dir") {
+            saw_directory = true;
+            assert(std::string_view(
+                       item.attributes.data(),
+                       10
+                   ) == "drwxr-x---");
+        }
     }
+    assert(saw_file);
+    assert(saw_directory);
 
-    std::cout << "[Test Passed] test_directory_scanner\n";
+    std::error_code ec;
+    std::filesystem::remove_all(temp, ec);
     return 0;
 }

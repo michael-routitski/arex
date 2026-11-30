@@ -9,8 +9,7 @@ namespace arex {
 
 MenuNavigator::MenuNavigator()
     : _previewer(65, 16384) {
-    _directory_sizes.assign(65536, 0);
-    _directory_size_ready.assign(65536, 0);
+    _directory_metadata_cache.assign(65536, {});
     _directory_menu_indices.assign(
         65536,
         std::numeric_limits<std::size_t>::max()
@@ -93,11 +92,8 @@ void MenuNavigator::ensure_directory_size_capacity(
     }
     const std::size_t required =
         static_cast<std::size_t>(directory_id) + 1;
-    if (_directory_sizes.size() < required) {
-        _directory_sizes.resize(required, 0);
-    }
-    if (_directory_size_ready.size() < required) {
-        _directory_size_ready.resize(required, 0);
+    if (_directory_metadata_cache.size() < required) {
+        _directory_metadata_cache.resize(required, {});
     }
     if (_directory_menu_indices.size() < required) {
         _directory_menu_indices.resize(
@@ -157,26 +153,104 @@ void MenuNavigator::update_render_menu() {
         DirectorySizeStatus directory_size_status =
             DirectorySizeStatus::None;
         std::uint64_t directory_size = 0;
-        if (item.type == FileType::Directory &&
+        DirectorySizeStatus directory_depth_status =
+            DirectorySizeStatus::None;
+        std::uint32_t directory_max_depth = 0;
+        DirectorySizeStatus directory_count_status =
+            DirectorySizeStatus::None;
+        std::uint32_t directory_subdirectory_count = 0;
+        std::uint32_t directory_file_count = 0;
+        std::array<char, 11> attributes{};
+        std::array<char, 17> created_text{};
+        std::array<char, 17> modified_text{};
+        const bool attributes_visible =
             _render_state.options.is_enabled(
-                OptionIndex::DirSize
+                OptionIndex::Attributes
+            );
+        const bool created_visible =
+            _render_state.options.is_enabled(
+                OptionIndex::Created
+            );
+        const bool modified_visible =
+            _render_state.options.is_enabled(
+                OptionIndex::Modified
+            );
+        if (_render_state.options.is_enabled(
+                OptionIndex::Attributes
+            )) {
+            attributes = item.attributes;
+        }
+        if (_render_state.options.is_enabled(
+                OptionIndex::Created
+            )) {
+            created_text = item.created_text;
+        }
+        if (_render_state.options.is_enabled(
+                OptionIndex::Modified
+            )) {
+            modified_text = item.modified_text;
+        }
+        if (item.type == FileType::Directory &&
+            (
+                _render_state.options.is_enabled(
+                    OptionIndex::Size
+                ) ||
+                _render_state.options.is_enabled(
+                    OptionIndex::DirDepth
+                ) ||
+                _render_state.options.is_enabled(
+                    OptionIndex::DirCount
+                )
             )) {
             const std::uint32_t directory_id =
                 item.directory_id;
-            if (directory_id <
-                    _directory_size_ready.size() &&
-                _directory_size_ready[directory_id] != 0 &&
+            const DirectoryMetadataCache* metadata =
                 directory_id <
-                    _directory_sizes.size()) {
-                directory_size_status =
-                    DirectorySizeStatus::Ready;
-                directory_size =
-                    _directory_sizes[directory_id];
+                        _directory_metadata_cache.size()
+                    ? &_directory_metadata_cache[directory_id]
+                    : nullptr;
+            if (            _render_state.options.is_enabled(
+                OptionIndex::Size
+            )) {
+                if (metadata != nullptr &&
+                    metadata->ready != 0) {
+                    directory_size_status =
+                        DirectorySizeStatus::Ready;
+                    directory_size = metadata->size;
+                } else {
+                    directory_size_status =
+                        DirectorySizeStatus::Waiting;
+                }
             }
-            if (directory_size_status ==
-                DirectorySizeStatus::None) {
-                directory_size_status =
-                    DirectorySizeStatus::Waiting;
+            if (_render_state.options.is_enabled(
+                    OptionIndex::DirDepth
+                )) {
+                if (metadata != nullptr &&
+                    metadata->ready != 0) {
+                    directory_depth_status =
+                        DirectorySizeStatus::Ready;
+                    directory_max_depth =
+                        metadata->max_depth;
+                } else {
+                    directory_depth_status =
+                        DirectorySizeStatus::Waiting;
+                }
+            }
+            if (_render_state.options.is_enabled(
+                    OptionIndex::DirCount
+                )) {
+                if (metadata != nullptr &&
+                    metadata->ready != 0) {
+                    directory_count_status =
+                        DirectorySizeStatus::Ready;
+                    directory_subdirectory_count =
+                        metadata->subdirectory_count;
+                    directory_file_count =
+                        metadata->file_count;
+                } else {
+                    directory_count_status =
+                        DirectorySizeStatus::Waiting;
+                }
             }
             ensure_directory_size_capacity(directory_id);
             _directory_menu_indices[directory_id] =
@@ -188,9 +262,30 @@ void MenuNavigator::update_render_menu() {
             .kind = item.type == FileType::Directory
                 ? ItemKind::Directory
                 : ItemKind::File,
-            .file_size = 0,
+            .file_size = item.file_size,
+            .file_size_visible =
+                item.type == FileType::Regular &&
+                _render_state.options.is_enabled(
+                    OptionIndex::Size
+                ),
             .directory_size_status = directory_size_status,
             .directory_size = directory_size,
+            .directory_depth_status =
+                directory_depth_status,
+            .directory_max_depth =
+                directory_max_depth,
+            .directory_count_status =
+                directory_count_status,
+            .directory_subdirectory_count =
+                directory_subdirectory_count,
+            .directory_file_count =
+                directory_file_count,
+            .attributes = attributes,
+            .created_text = created_text,
+            .modified_text = modified_text,
+            .attributes_visible = attributes_visible,
+            .created_visible = created_visible,
+            .modified_visible = modified_visible,
             .directory_id =
                 item.type == FileType::Directory
                     ? item.directory_id
@@ -307,8 +402,7 @@ void MenuNavigator::abort_directory_size_scan() noexcept {
     _directory_size_scan_id = 0;
     _directory_size_root.clear();
     _directory_size_complete = false;
-    _directory_sizes.clear();
-    _directory_size_ready.clear();
+    _directory_metadata_cache.clear();
     _directory_menu_indices.clear();
     _directory_id_by_path.clear();
     _active_directory_ids.clear();
@@ -335,6 +429,19 @@ void MenuNavigator::apply_directory_size_events(
         if (event.type ==
             DirectorySizeEventType::Complete) {
             _directory_size_complete = true;
+            if (!_directory_size_root.empty()) {
+                const std::uint32_t root_directory_id =
+                    directory_id_for_path(_directory_size_root);
+                ensure_directory_size_capacity(root_directory_id);
+                DirectoryMetadataCache& metadata =
+                    _directory_metadata_cache[root_directory_id];
+                metadata.size = event.size;
+                metadata.max_depth = event.max_depth;
+                metadata.subdirectory_count =
+                    event.subdirectory_count;
+                metadata.file_count = event.file_count;
+                metadata.ready = 1;
+            }
             continue;
         }
         if (event.type !=
@@ -349,8 +456,14 @@ void MenuNavigator::apply_directory_size_events(
         const std::uint32_t directory_id =
             directory_id_for_path(event.path);
         ensure_directory_size_capacity(directory_id);
-        _directory_sizes[directory_id] = event.size;
-        _directory_size_ready[directory_id] = 1;
+        DirectoryMetadataCache& metadata =
+            _directory_metadata_cache[directory_id];
+        metadata.size = event.size;
+        metadata.max_depth = event.max_depth;
+        metadata.subdirectory_count =
+            event.subdirectory_count;
+        metadata.file_count = event.file_count;
+        metadata.ready = 1;
 
         if (directory_id < _directory_menu_indices.size()) {
             const std::size_t menu_index =
@@ -360,19 +473,51 @@ void MenuNavigator::apply_directory_size_events(
                     .directory_id == directory_id) {
                 MenuItem& menu_item =
                     _render_state.menu_items[menu_index];
-                menu_item.directory_size_status =
-                    DirectorySizeStatus::Ready;
-                menu_item.directory_size = event.size;
-                _directory_size_menu_changed = true;
+                if (_render_state.options.is_enabled(
+                        OptionIndex::Size
+                    )) {
+                    menu_item.directory_size_status =
+                        DirectorySizeStatus::Ready;
+                    menu_item.directory_size = event.size;
+                    _directory_size_menu_changed = true;
+                }
+                if (_render_state.options.is_enabled(
+                        OptionIndex::DirDepth
+                    )) {
+                    menu_item.directory_depth_status =
+                        DirectorySizeStatus::Ready;
+                    menu_item.directory_max_depth =
+                        event.max_depth;
+                    _directory_size_menu_changed = true;
+                }
+                if (_render_state.options.is_enabled(
+                        OptionIndex::DirCount
+                    )) {
+                    menu_item.directory_count_status =
+                        DirectorySizeStatus::Ready;
+                    menu_item.directory_subdirectory_count =
+                        event.subdirectory_count;
+                    menu_item.directory_file_count =
+                        event.file_count;
+                    _directory_size_menu_changed = true;
+                }
             }
         }
     }
 }
 
 void MenuNavigator::reconcile_directory_size_scan() {
-    if (!_render_state.options.is_enabled(
-            OptionIndex::DirSize
-        )) {
+    const bool metadata_enabled =
+        _render_state.options.is_enabled(
+            OptionIndex::Size
+        ) ||
+        _render_state.options.is_enabled(
+            OptionIndex::DirDepth
+        ) ||
+        _render_state.options.is_enabled(
+            OptionIndex::DirCount
+        );
+    if (!metadata_enabled) {
         if (_directory_size_scan_id != 0 ||
             !_directory_size_root.empty()) {
             abort_directory_size_scan_keep_cache();
@@ -528,36 +673,39 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
             _running = false;
             break;
         case kernels::KeyCode::One:
-            _render_state.options.toggle(OptionIndex::FileSize);
+            _render_state.options.toggle(OptionIndex::Size);
             _render_state.status_message.clear();
+            reconcile_directory_size_scan();
+            update_render_menu();
             break;
         case kernels::KeyCode::Two:
-            _render_state.options.toggle(OptionIndex::DirSize);
+            _render_state.options.toggle(OptionIndex::DirDepth);
             _render_state.status_message.clear();
             reconcile_directory_size_scan();
             update_render_menu();
             break;
         case kernels::KeyCode::Three:
-            _render_state.options.toggle(OptionIndex::DirDepth);
-            _render_state.status_message.clear();
-            break;
-        case kernels::KeyCode::Four:
             _render_state.options.toggle(OptionIndex::DirCount);
             _render_state.status_message.clear();
+            reconcile_directory_size_scan();
+            update_render_menu();
             break;
-        case kernels::KeyCode::Five:
+        case kernels::KeyCode::Four:
             _render_state.options.toggle(OptionIndex::Attributes);
             _render_state.status_message.clear();
+            update_render_menu();
             break;
-        case kernels::KeyCode::Six:
+        case kernels::KeyCode::Five:
             _render_state.options.toggle(OptionIndex::Created);
             _render_state.status_message.clear();
+            update_render_menu();
             break;
-        case kernels::KeyCode::Seven:
+        case kernels::KeyCode::Six:
             _render_state.options.toggle(OptionIndex::Modified);
             _render_state.status_message.clear();
+            update_render_menu();
             break;
-        case kernels::KeyCode::Eight:
+        case kernels::KeyCode::Seven:
             _render_state.options.toggle(OptionIndex::Preview);
             _render_state.status_message.clear();
             break;

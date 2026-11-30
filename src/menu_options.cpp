@@ -4,15 +4,14 @@ namespace arex {
 
 namespace {
 
-constexpr std::array<std::string_view, 8> option_keys{
-    "[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]", "[8]"
+constexpr std::array<std::string_view, 7> option_keys{
+    "[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]"
 };
 
-constexpr std::array<std::string_view, 8> option_labels{
-    "FILE Size",
-    "DIR Size",
-    "DIR Depth",
-    "DIR Count",
+constexpr std::array<std::string_view, 7> option_labels{
+    "Size",
+    "Depth",
+    "Count",
     "Attr",
     "Created",
     "Modified",
@@ -32,7 +31,7 @@ std::size_t option_index(kernels::KeyCode key) noexcept {
         case kernels::KeyCode::Five: return 4;
         case kernels::KeyCode::Six: return 5;
         case kernels::KeyCode::Seven: return 6;
-        case kernels::KeyCode::Eight: return 7;
+        case kernels::KeyCode::Eight: return OptionsState::count_value;
         default: return OptionsState::count_value;
     }
 }

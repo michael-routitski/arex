@@ -126,14 +126,18 @@ int main() {
         clean_frame.find("[FILE] item-12") == std::string::npos &&
         clean_frame.find("[FILE]  ") == std::string::npos;
     const bool header_format_valid =
-        clean_frame.find("[1] FILE Size") != std::string::npos &&
-        clean_frame.find("[1] FILE Size") <
+        clean_frame.find("[1] Size") != std::string::npos &&
+        clean_frame.find("[1] Size") <
             clean_frame.find("┌─ Preview ") &&
         clean_frame.find("[Current DIR] /tmp/arex") != std::string::npos &&
         clean_frame.find("└") <
             clean_frame.find("[Current DIR] /tmp/arex") &&
         clean_frame.find("[Current DIR] /tmp/arex") <
-            clean_frame.find("[FILE] item-8");
+            clean_frame.find("[FILE] item-8") &&
+        clean_frame.find("ATTR") != std::string_view::npos &&
+        clean_frame.find("CREATED") != std::string_view::npos &&
+        clean_frame.find("UPDATED") != std::string_view::npos &&
+        clean_frame.find("NAME") != std::string_view::npos;
     const bool preview_height_valid =
         clean_frame.find("preview-0") != std::string::npos &&
         clean_frame.find("preview-5") != std::string::npos &&

@@ -7,8 +7,7 @@
 namespace arex {
 
 enum class OptionIndex : std::uint8_t {
-    FileSize = 0,
-    DirSize,
+    Size = 0,
     DirDepth,
     DirCount,
     Attributes,
@@ -18,8 +17,8 @@ enum class OptionIndex : std::uint8_t {
 };
 
 struct OptionsState {
-    static constexpr std::size_t count_value = 8;
-    static constexpr std::uint64_t default_bits = 0xFFU;
+    static constexpr std::size_t count_value = 7;
+    static constexpr std::uint64_t default_bits = 0x7FU;
 
     std::uint64_t bits{default_bits};
 

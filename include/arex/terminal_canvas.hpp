@@ -12,6 +12,7 @@
 #include <arex/options_state.hpp>
 
 #include <cstdint>
+#include <array>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -39,10 +40,26 @@ struct MenuItem {
     std::string name;
     ItemKind kind{ItemKind::File};
     std::uintmax_t file_size{0};
+    bool file_size_visible{false};
     DirectorySizeStatus directory_size_status{
         DirectorySizeStatus::None
     };
     std::uintmax_t directory_size{0};
+    DirectorySizeStatus directory_depth_status{
+        DirectorySizeStatus::None
+    };
+    std::uint32_t directory_max_depth{0};
+    DirectorySizeStatus directory_count_status{
+        DirectorySizeStatus::None
+    };
+    std::uint32_t directory_subdirectory_count{0};
+    std::uint32_t directory_file_count{0};
+    std::array<char, 11> attributes{};
+    std::array<char, 17> created_text{};
+    std::array<char, 17> modified_text{};
+    bool attributes_visible{false};
+    bool created_visible{false};
+    bool modified_visible{false};
     std::uint32_t directory_id{0};
     std::string_view action_label{};
     kernels::TerminalForeground action_label_foreground{

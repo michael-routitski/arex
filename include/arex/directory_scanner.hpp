@@ -2,6 +2,7 @@
 #define AREX_DIRECTORY_SCANNER_HPP
 
 #include <cstdint>
+#include <array>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -20,6 +21,10 @@ struct DirectoryItem {
     std::string name;
     FileType type{FileType::Unknown};
     std::uint32_t directory_id{0};
+    std::array<char, 11> attributes{};
+    std::array<char, 17> created_text{};
+    std::array<char, 17> modified_text{};
+    std::uintmax_t file_size{0};
 };
 
 class DirectoryScanner {

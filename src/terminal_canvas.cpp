@@ -68,7 +68,7 @@ TerminalLayout TerminalCanvas::calculate_layout(
         _line_buffer.capacity()
     );
     constexpr std::size_t fixed_options_header_rows = 1;
-    constexpr std::size_t fixed_location_header_rows = 1;
+    constexpr std::size_t fixed_location_header_rows = 2;
     constexpr std::size_t preview_separator_rows = 2;
     const std::size_t status_rows = state.status_message.empty()
         ? std::size_t{0}
@@ -151,7 +151,8 @@ void TerminalCanvas::render(RenderState& state) {
     (void)_location_header_renderer.render(
         _line_buffer,
         state.current_path,
-        layout.terminal.cols
+        layout.terminal.cols,
+        state.options
     );
 
     if (state.options_menu_visible) {
