@@ -30,6 +30,24 @@ int main() {
     assert(hidden_preview_layout.menu_rows >
            preview_layout.menu_rows);
 
+    layout_state.options.set(arex::OptionIndex::Preview, true);
+    layout_state.options_menu_visible = true;
+    layout_state.status_message =
+        "[Options] Left/Esc to close, Right/Enter to toggle";
+    const arex::TerminalLayout options_layout =
+        layout_canvas.calculate_layout(layout_state);
+    assert(options_layout.options_header_rows == 2);
+    assert(options_layout.status_rows == 0);
+
+    layout_state.preview_zoom = true;
+    layout_state.preview_zoom_path =
+        "/tmp/project/preview.txt";
+    const arex::TerminalLayout zoom_layout =
+        layout_canvas.calculate_layout(layout_state);
+    assert(zoom_layout.preview_rows > 0);
+    assert(zoom_layout.menu_rows == 0);
+    assert(zoom_layout.location_header_rows == 0);
+
     char capture_path[] = "/tmp/arex-terminal-canvas-test-XXXXXX";
     const int capture_fd = ::mkstemp(capture_path);
     if (capture_fd < 0) {

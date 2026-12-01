@@ -14,6 +14,7 @@ int main() {
 
     options.open();
     assert(render_state.options_menu_visible);
+    assert(render_state.status_message.empty());
     assert(render_state.options_item_count == 7);
     assert(render_state.selected_index == 0);
     assert(render_state.options_items[0].enabled);

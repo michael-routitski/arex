@@ -8,6 +8,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <linux/stat.h>
+#include <string_view>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <utility>
@@ -15,6 +16,28 @@
 namespace arex {
 
 namespace {
+
+std::size_t utf8_character_count(
+    std::string_view text
+) noexcept {
+    std::size_t characters = 0;
+    std::size_t offset = 0;
+    while (offset < text.size()) {
+        const unsigned char first =
+            static_cast<unsigned char>(text[offset]);
+        std::size_t sequence_size = 1;
+        if ((first & 0xF8U) == 0xF0U) {
+            sequence_size = 4;
+        } else if ((first & 0xF0U) == 0xE0U) {
+            sequence_size = 3;
+        } else if ((first & 0xE0U) == 0xC0U) {
+            sequence_size = 2;
+        }
+        offset += std::min(sequence_size, text.size() - offset);
+        ++characters;
+    }
+    return characters;
+}
 
 // Fast helper to convert raw d_type to strongly-typed arex::FileType
 inline FileType parse_dirent_type(unsigned char d_type) {
@@ -190,6 +213,7 @@ bool DirectoryScanner::scan(const std::filesystem::path& path, std::vector<Direc
     const int directory_fd = ::dirfd(dir_ptr);
 
     struct dirent* entry = nullptr;
+    std::size_t longest_name = 0;
 
     // do the read directly from kernel buffer without stat calls
     while ((entry = ::readdir(dir_ptr)) != nullptr) {
@@ -207,11 +231,20 @@ bool DirectoryScanner::scan(const std::filesystem::path& path, std::vector<Direc
         if (type == FileType::Unknown) {
             type = resolve_stat_fallback(path_str.c_str(), name);
         }
+        if (type == FileType::Regular ||
+            type == FileType::Directory) {
+            longest_name = std::max(
+                longest_name,
+                utf8_character_count(name)
+            );
+        }
 
         DirectoryItem item{
             .name = std::string(name),
             .type = type
         };
+        item.name_width =
+            utf8_character_count(item.name);
         collect_immediate_metadata(
             directory_fd,
             name,
@@ -232,6 +265,9 @@ bool DirectoryScanner::scan(const std::filesystem::path& path, std::vector<Direc
         }
         return a.name < b.name;
     });
+    for (DirectoryItem& item : out_items) {
+        item.longest_name = longest_name;
+    }
 
     return true;
 }

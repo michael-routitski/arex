@@ -3,7 +3,6 @@
 #include <arex/terminal_constants.hpp>
 
 #include <algorithm>
-#include <cstring>
 
 namespace arex {
 
@@ -16,12 +15,14 @@ TerminalSegment make_segment(
     kernels::TerminalStyle style =
         kernels::TerminalStyle::Normal,
     kernels::TerminalForeground foreground =
-        kernels::TerminalForeground::Default
+        kernels::TerminalForeground::Default,
+    std::size_t repeat_count = 1
 ) noexcept {
     return TerminalSegment{
         .text = text,
         .style = style,
-        .foreground = foreground
+        .foreground = foreground,
+        .repeat_count = repeat_count
     };
 }
 
@@ -31,11 +32,12 @@ void append_segment(
     kernels::TerminalStyle style =
         kernels::TerminalStyle::Normal,
     kernels::TerminalForeground foreground =
-        kernels::TerminalForeground::Default
+        kernels::TerminalForeground::Default,
+    std::size_t repeat_count = 1
 ) noexcept {
     if (line.segment_count < line.segments.size()) {
         line.segments[line.segment_count++] =
-            make_segment(text, style, foreground);
+            make_segment(text, style, foreground, repeat_count);
     }
 }
 
@@ -98,86 +100,6 @@ std::size_t utf8_prefix_bytes(
     return bytes;
 }
 
-template <std::size_t Size>
-void append_text(
-    std::array<char, Size>& buffer,
-    std::size_t& size,
-    std::string_view text
-) noexcept {
-    if (text.size() > buffer.size() - size) {
-        return;
-    }
-    std::memcpy(buffer.data() + size, text.data(), text.size());
-    size += text.size();
-}
-
-template <std::size_t Size>
-void build_top_separator(
-    std::array<char, Size>& buffer,
-    std::size_t& size,
-    std::size_t preview_width
-) noexcept {
-    std::fill(buffer.begin(), buffer.end(), '\0');
-    size = 0;
-    if (preview_width == 0) {
-        return;
-    }
-
-    static constexpr std::string_view top_corner = "┌";
-    static constexpr std::string_view top_right = "┐";
-    static constexpr std::string_view horizontal = "─";
-
-    if (preview_width >
-        terminal_constants::PREVIEW_TOP_LABEL_WIDTH) {
-        static constexpr std::string_view top_label =
-            "┌─ Preview ";
-        append_text(buffer, size, top_label);
-        std::size_t width =
-            terminal_constants::PREVIEW_TOP_LABEL_WIDTH;
-        while (width + 1 < preview_width) {
-            append_text(buffer, size, horizontal);
-            ++width;
-        }
-        append_text(buffer, size, top_right);
-    } else {
-        append_text(buffer, size, top_corner);
-        std::size_t width = 1;
-        while (width + 1 < preview_width) {
-            append_text(buffer, size, horizontal);
-            ++width;
-        }
-        if (preview_width > 1) {
-            append_text(buffer, size, top_right);
-        }
-    }
-}
-
-template <std::size_t Size>
-void build_bottom_separator(
-    std::array<char, Size>& buffer,
-    std::size_t& size,
-    std::size_t preview_width
-) noexcept {
-    std::fill(buffer.begin(), buffer.end(), '\0');
-    size = 0;
-    if (preview_width == 0) {
-        return;
-    }
-
-    static constexpr std::string_view bottom_left = "└";
-    static constexpr std::string_view bottom_right = "┘";
-    static constexpr std::string_view horizontal = "─";
-    append_text(buffer, size, bottom_left);
-    std::size_t width = 1;
-    while (width + 1 < preview_width) {
-        append_text(buffer, size, horizontal);
-        ++width;
-    }
-    if (preview_width > 1) {
-        append_text(buffer, size, bottom_right);
-    }
-}
-
 } // namespace
 
 PreviewLayout PreviewRenderer::calculate_layout(
@@ -190,10 +112,7 @@ PreviewLayout PreviewRenderer::calculate_layout(
             : 0;
     return PreviewLayout{
         .terminal = terminal,
-        .pane_width = std::min(
-            terminal.cols,
-            terminal_constants::PREVIEW_MAX_WIDTH
-        ),
+        .pane_width = terminal.cols,
         .content_height = available_height / 3
     };
 }
@@ -206,24 +125,43 @@ std::size_t PreviewRenderer::render(
     std::size_t preview_height
 ) const noexcept {
     std::size_t rendered_lines = 0;
-    const std::size_t preview_width =
-        std::min(
-            terminal.cols,
-            terminal_constants::PREVIEW_MAX_WIDTH
-        );
+    const std::size_t preview_width = terminal.cols;
+    if (preview_width == 0) {
+        return 0;
+    }
 
-    std::size_t top_size = 0;
-    build_top_separator(_top_separator, top_size, preview_width);
     kernels::TerminalLine top_separator{
         .segments = {},
         .segment_count = 0,
         .selected = false
     };
-    if (top_size > 0) {
+    if (preview_width >
+        terminal_constants::PREVIEW_TOP_LABEL_WIDTH) {
+        append_segment(top_separator, "┌─ Preview ");
         append_segment(
             top_separator,
-            std::string_view(_top_separator.data(), top_size)
+            "─",
+            kernels::TerminalStyle::Normal,
+            kernels::TerminalForeground::Default,
+            preview_width -
+                terminal_constants::PREVIEW_TOP_LABEL_WIDTH -
+                1
         );
+        append_segment(top_separator, "┐");
+    } else {
+        append_segment(top_separator, "┌");
+        if (preview_width > 2) {
+            append_segment(
+                top_separator,
+                "─",
+                kernels::TerminalStyle::Normal,
+                kernels::TerminalForeground::Default,
+                preview_width - 2
+            );
+        }
+        if (preview_width > 1) {
+            append_segment(top_separator, "┐");
+        }
     }
     if (buffer.append(top_separator)) {
         ++rendered_lines;
@@ -232,10 +170,6 @@ std::size_t PreviewRenderer::render(
     const bool overflow =
         preview_overflow ||
         preview_lines.size() > preview_height;
-    static constexpr std::string_view preview_padding =
-        "                                                                                "
-        "                                                                                ";
-
     for (std::size_t i = 0; i < preview_height; ++i) {
         kernels::TerminalStyle row_style =
             kernels::TerminalStyle::Normal;
@@ -329,8 +263,10 @@ std::size_t PreviewRenderer::render(
                 if (padding > 0) {
                     append_segment(
                         line,
-                        preview_padding.substr(0, padding),
-                        row_style
+                        " ",
+                        row_style,
+                        kernels::TerminalForeground::Default,
+                        padding
                     );
                 }
             }
@@ -342,30 +278,109 @@ std::size_t PreviewRenderer::render(
         }
     }
 
-    std::size_t bottom_size = 0;
-    build_bottom_separator(
-        _bottom_separator,
-        bottom_size,
-        preview_width
-    );
     kernels::TerminalLine bottom_separator{
         .segments = {},
         .segment_count = 0,
         .selected = false
     };
-    if (bottom_size > 0) {
+    append_segment(bottom_separator, "└");
+    if (preview_width > 2) {
         append_segment(
             bottom_separator,
-            std::string_view(
-                _bottom_separator.data(),
-                bottom_size
-            )
+            "─",
+            kernels::TerminalStyle::Normal,
+            kernels::TerminalForeground::Default,
+            preview_width - 2
         );
+    }
+    if (preview_width > 1) {
+        append_segment(bottom_separator, "┘");
     }
     if (buffer.append(bottom_separator)) {
         ++rendered_lines;
     }
 
+    return rendered_lines;
+}
+
+std::size_t PreviewRenderer::render_zoom(
+    TerminalLineBuffer& buffer,
+    std::span<const std::string> preview_lines,
+    kernels::TerminalSize terminal,
+    std::size_t preview_height,
+    std::size_t scroll_offset
+) const noexcept {
+    if (terminal.cols == 0 || preview_height == 0) {
+        return 0;
+    }
+
+    std::size_t rendered_lines = 0;
+    const bool overflow =
+        scroll_offset > 0 ||
+        scroll_offset + preview_height <
+            preview_lines.size();
+    for (std::size_t i = 0; i < preview_height; ++i) {
+        const std::size_t line_index =
+            scroll_offset + i;
+        const std::string_view content =
+            line_index < preview_lines.size()
+                ? preview_lines[line_index]
+                : std::string_view{};
+        kernels::TerminalStyle row_style =
+            kernels::TerminalStyle::Normal;
+        if (overflow && scroll_offset > 0) {
+            if (i == 0) {
+                row_style = kernels::TerminalStyle::Dimmer;
+            } else if (i == 1) {
+                row_style = kernels::TerminalStyle::Dim;
+            }
+        }
+        if (overflow &&
+            scroll_offset + preview_height <
+                preview_lines.size()) {
+            if (i + 2 == preview_height) {
+                row_style = kernels::TerminalStyle::Dim;
+            } else if (i + 1 == preview_height) {
+                row_style = kernels::TerminalStyle::Dimmer;
+            }
+        }
+        kernels::TerminalLine line{
+            .segments = {},
+            .segment_count = 0,
+            .selected = false
+        };
+
+        const std::size_t character_count =
+            utf8_character_count(content);
+        if (character_count > terminal.cols) {
+            const std::size_t retained =
+                utf8_prefix_bytes(content, terminal.cols);
+            append_segment(
+                line,
+                content.substr(0, retained),
+                row_style
+            );
+        } else {
+            append_segment(line, content, row_style);
+            const std::size_t padding =
+                character_count < terminal.cols
+                    ? terminal.cols - character_count
+                    : 0;
+            if (padding > 0) {
+                append_segment(
+                    line,
+                    " ",
+                    row_style,
+                    kernels::TerminalForeground::Default,
+                    padding
+                );
+            }
+        }
+
+        if (buffer.append(line)) {
+            ++rendered_lines;
+        }
+    }
     return rendered_lines;
 }
 

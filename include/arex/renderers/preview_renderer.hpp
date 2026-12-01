@@ -5,7 +5,6 @@
 #include <arex/terminal_line_buffer.hpp>
 #include <arex/terminal_constants.hpp>
 
-#include <array>
 #include <cstddef>
 #include <span>
 #include <string>
@@ -32,16 +31,14 @@ public:
         kernels::TerminalSize terminal,
         std::size_t preview_height
     ) const noexcept;
+    [[nodiscard]] std::size_t render_zoom(
+        TerminalLineBuffer& buffer,
+        std::span<const std::string> preview_lines,
+        kernels::TerminalSize terminal,
+        std::size_t preview_height,
+        std::size_t scroll_offset
+    ) const noexcept;
 
-private:
-    mutable std::array<
-        char,
-        terminal_constants::PREVIEW_MAX_WIDTH * 3 + 1
-    > _top_separator{};
-    mutable std::array<
-        char,
-        terminal_constants::PREVIEW_MAX_WIDTH * 3 + 1
-    > _bottom_separator{};
 };
 
 } // namespace arex

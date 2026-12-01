@@ -62,6 +62,10 @@ public:
 private:
     void update_render_menu();
     void update_preview();
+    void recalculate_column_layout() noexcept;
+    void open_preview_zoom();
+    void close_preview_zoom();
+    [[nodiscard]] std::size_t zoom_preview_visible_rows() const noexcept;
     void reconcile_directory_size_scan();
     void abort_directory_size_scan() noexcept;
     void abort_directory_size_scan_keep_cache() noexcept;

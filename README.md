@@ -32,27 +32,37 @@ Remove installations from both local and global locations with:
 
 Navigate the dir tree in the terminal with arrow keys, awsd or vim keys
 
-Preview panes keep a complete border, cap their width by `PREVIEW_MAX_WIDTH`, and truncate
-long lines instead of wrapping them.
+Preview panes span the terminal width, keep a complete border, place the right border in
+the last terminal character column, and truncate long lines instead of wrapping them.
+Menu item rows are right-truncated at the terminal width so metadata and names never
+wrap into an additional layout row.
+
+Press `\` on a selected file to open zoom preview. Zoom preview replaces the
+options header with `Viewing <full file path>` and uses the second row through
+the bottom of the terminal for the complete file. Up/Down, PageUp/PageDown,
+Home, and End scroll the file; Right/Enter and forward navigation are disabled.
+Left, Backspace, or `\` closes zoom preview.
 
 Use the main-menu `Options ...` item or press `1` through `7` to toggle the seven
 header options. In the options menu, use arrow keys and Right/Enter to toggle the
 selected option. Left, Backspace, or Escape closes the options menu.
+The options menu replaces the normal header with a two-line header containing
+` [Options] ` and `Left/Esc to close, Right/Enter to toggle`.
 
 The `7`/`Preview` toggle hides the preview pane. With the pane hidden, the menu
 uses the remaining terminal height.
 
-The `1`/`Size` toggle shows regular-file sizes immediately in bracketed fixed
-size format before file names. It also shows recursive directory sizes in the
-same format. Directory size scans reuse the launch-root cache and do not restart
+The `1`/`Size` toggle shows regular-file sizes after file names without square
+brackets. It also shows recursive directory sizes after directory names.
+Directory size scans reuse the launch-root cache and do not restart
 when changing directories.
 Ready sizes cascade through `B`, `KB`, `MB`, `GB`, and `TB` using one decimal
 place and integer-only arithmetic.
 
-The `2`/`Depth` toggle adds the maximum subdirectory chain depth as `D:<depth>`.
-The `3`/`Count` toggle adds recursive subdirectory and regular-file counts as
-`D:<subdirectories> F:<files>`. Size, Depth, and Count appear together after
-the item name in one bracketed group.
+The `2`/`Depth` toggle adds the maximum subdirectory chain depth.
+The `3`/`Count` toggle adds recursive subdirectory and regular-file counts
+separately as `DIRS` and `FILES`.
+Size, depth, dirs, and files use separate aligned table columns after names.
 
 Size, Depth, and Count share the same recursive launch-root scan
 and cached directory metadata. Options can be re-enabled without repeating the
@@ -63,10 +73,10 @@ attribute column, for example `drwxrwxr-x` or `-rw-rw-r--`.
 
 The `5`/`Created` and `6`/`Modified` toggles show fixed
 `YYYY-MM-DD HH:MM` timestamps in fixed created/updated columns.
-Attributes and timestamps use dim text in the file or directory foreground.
-Fixed fields stay left-aligned. Enabled size, depth, and count data follows
-the item name in one bracketed group, for example
-`[   12.2 KB, D:3, D:12 F:48]`.
+Attributes and timestamps use dim default text.
+Fixed fields stay left-aligned and use dim default text. Enabled size, depth,
+and count data uses dim default text in right-aligned eight-character
+columns after the item name.
 
 ![Directory browsing preview](media/screenshot-1.jpg)
 ![Directory navigation preview](media/screenshot-2.jpg)

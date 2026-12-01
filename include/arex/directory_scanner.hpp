@@ -25,6 +25,8 @@ struct DirectoryItem {
     std::array<char, 17> created_text{};
     std::array<char, 17> modified_text{};
     std::uintmax_t file_size{0};
+    std::size_t longest_name{0};
+    std::size_t name_width{0};
 };
 
 class DirectoryScanner {

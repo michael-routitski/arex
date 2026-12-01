@@ -17,8 +17,6 @@ int main() {
     arex::PreviewResult result;
 
     const bool success = previewer.preview_file(test_file, buffer, result);
-    std::filesystem::remove(test_file);
-
     assert(success && "File preview failed");
     assert(!result.is_binary && "File should not be detected as binary");
     assert(result.lines.size() == 5 && "Should preview exactly 5 lines");
@@ -28,6 +26,21 @@ int main() {
     for (const auto line : result.lines) {
         std::cout << "  " << line << "\n";
     }
+
+    arex::PreviewResult entire_result;
+    const bool entire_success =
+        previewer.read_entire_file(test_file, buffer, entire_result);
+    assert(entire_success && "Full file read failed");
+    assert(!entire_result.is_binary &&
+           "Full file should not be detected as binary");
+    assert(!entire_result.is_empty &&
+           "Full file should not be detected as empty");
+    assert(entire_result.lines.size() == 30 &&
+           "Full file read should return every text line");
+    assert(!entire_result.has_overflow &&
+           "Full file read should not report bounded overflow");
+
+    std::filesystem::remove(test_file);
 
     std::cout << "[Test Passed] test_file_previewer\n";
     return 0;

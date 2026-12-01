@@ -35,6 +35,7 @@ struct TerminalTextSegment {
     std::string_view text{};
     TerminalStyle style{TerminalStyle::Normal};
     TerminalForeground foreground{TerminalForeground::Default};
+    std::size_t repeat_count{1};
 };
 
 struct TerminalLine {

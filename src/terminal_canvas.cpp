@@ -16,8 +16,14 @@ TerminalCanvas::TerminalCanvas(
       _options_header_renderer(
           std::move(other._options_header_renderer)
       ),
+      _options_menu_header_renderer(
+          std::move(other._options_menu_header_renderer)
+      ),
       _location_header_renderer(
           std::move(other._location_header_renderer)
+      ),
+      _preview_header_renderer(
+          std::move(other._preview_header_renderer)
       ),
       _preview_renderer(std::move(other._preview_renderer)),
       _menu_renderer(std::move(other._menu_renderer)),
@@ -33,8 +39,12 @@ TerminalCanvas& TerminalCanvas::operator=(
         _terminal_kernel = std::move(other._terminal_kernel);
         _options_header_renderer =
             std::move(other._options_header_renderer);
+        _options_menu_header_renderer =
+            std::move(other._options_menu_header_renderer);
         _location_header_renderer =
             std::move(other._location_header_renderer);
+        _preview_header_renderer =
+            std::move(other._preview_header_renderer);
         _preview_renderer = std::move(other._preview_renderer);
         _menu_renderer = std::move(other._menu_renderer);
         _options_renderer = std::move(other._options_renderer);
@@ -67,12 +77,37 @@ TerminalLayout TerminalCanvas::calculate_layout(
         terminal.rows,
         _line_buffer.capacity()
     );
-    constexpr std::size_t fixed_options_header_rows = 1;
+    const std::size_t fixed_options_header_rows =
+        state.options_menu_visible
+            ? std::size_t{2}
+            : std::size_t{1};
     constexpr std::size_t fixed_location_header_rows = 2;
     constexpr std::size_t preview_separator_rows = 2;
-    const std::size_t status_rows = state.status_message.empty()
+    const std::size_t status_rows =
+        state.options_menu_visible ||
+        state.status_message.empty()
         ? std::size_t{0}
         : std::size_t{1};
+    if (state.preview_zoom) {
+        const std::size_t available_preview_rows =
+            current_lines > fixed_options_header_rows
+                ? current_lines - fixed_options_header_rows
+                : std::size_t{0};
+        const std::size_t preview_rows =
+            std::min(
+                available_preview_rows,
+                _line_buffer.capacity() -
+                    fixed_options_header_rows
+            );
+        return TerminalLayout{
+            .terminal = terminal,
+            .options_header_rows = fixed_options_header_rows,
+            .location_header_rows = 0,
+            .preview_rows = preview_rows,
+            .menu_rows = 0,
+            .status_rows = 0
+        };
+    }
     const bool preview_enabled =
         state.options.is_enabled(OptionIndex::Preview);
     const std::size_t reserved_fixed_rows =
@@ -132,11 +167,42 @@ void TerminalCanvas::render(RenderState& state) {
     const TerminalLayout layout = calculate_layout(state);
     _line_buffer.reset();
 
-    (void)_options_header_renderer.render(
-        _line_buffer,
-        layout.terminal.cols,
-        state.options
-    );
+    if (state.preview_zoom) {
+        (void)_preview_header_renderer.render(
+            _line_buffer,
+            layout.terminal.cols,
+            state.preview_zoom_path
+        );
+        (void)_preview_renderer.render_zoom(
+            _line_buffer,
+            std::span<const std::string>(state.preview_lines),
+            layout.terminal,
+            layout.preview_rows,
+            state.preview_scroll
+        );
+        const std::size_t frame_rows = std::min(
+            _line_buffer.size(),
+            layout.terminal.rows
+        );
+        _terminal_kernel.write_frame(
+            _line_buffer.lines().first(frame_rows),
+            layout.terminal.cols
+        );
+        return;
+    }
+
+    if (state.options_menu_visible) {
+        (void)_options_menu_header_renderer.render(
+            _line_buffer,
+            layout.terminal.cols
+        );
+    } else {
+        (void)_options_header_renderer.render(
+            _line_buffer,
+            layout.terminal.cols,
+            state.options
+        );
+    }
 
     if (state.options.is_enabled(OptionIndex::Preview)) {
         (void)_preview_renderer.render(
@@ -152,7 +218,12 @@ void TerminalCanvas::render(RenderState& state) {
         _line_buffer,
         state.current_path,
         layout.terminal.cols,
-        state.options
+        state.options,
+        state.name_column_start,
+        state.size_column_start,
+        state.depth_column_start,
+        state.dirs_column_start,
+        state.files_column_start
     );
 
     if (state.options_menu_visible) {
@@ -174,7 +245,12 @@ void TerminalCanvas::render(RenderState& state) {
                 layout.menu_rows,
                 state.menu_viewport_start_override,
                 state.menu_viewport_start,
-                layout.terminal.cols
+                layout.terminal.cols,
+                state.name_column_start,
+                state.size_column_start,
+                state.depth_column_start,
+                state.dirs_column_start,
+                state.files_column_start
             );
 
         state.menu_viewport_start_override = false;
@@ -182,7 +258,9 @@ void TerminalCanvas::render(RenderState& state) {
         state.menu_viewport_end = menu_result.viewport.end;
     }
 
-    append_status(state.status_message);
+    if (!state.options_menu_visible) {
+        append_status(state.status_message);
+    }
 
     const std::size_t frame_rows = std::min(
         _line_buffer.size(),

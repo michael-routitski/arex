@@ -132,12 +132,23 @@ int main() {
         {
             .segments = {
                 arex::kernels::TerminalTextSegment{
-                    .text = "┌─ Preview ─────────────────────────────────────────┐",
+                    .text = "┌─ Preview ",
+                    .style = arex::kernels::TerminalStyle::Normal,
+                    .foreground = arex::kernels::TerminalForeground::Default
+                },
+                arex::kernels::TerminalTextSegment{
+                    .text = "─",
+                    .style = arex::kernels::TerminalStyle::Normal,
+                    .foreground = arex::kernels::TerminalForeground::Default,
+                    .repeat_count = 68
+                },
+                arex::kernels::TerminalTextSegment{
+                    .text = "┐",
                     .style = arex::kernels::TerminalStyle::Normal,
                     .foreground = arex::kernels::TerminalForeground::Default
                 }
             },
-            .segment_count = 1,
+            .segment_count = 3,
             .selected = false
         },
         {
@@ -159,12 +170,23 @@ int main() {
         {
             .segments = {
                 arex::kernels::TerminalTextSegment{
-                    .text = "└─────────────────────────────────────────────────┘",
+                    .text = "└",
+                    .style = arex::kernels::TerminalStyle::Normal,
+                    .foreground = arex::kernels::TerminalForeground::Default
+                },
+                arex::kernels::TerminalTextSegment{
+                    .text = "─",
+                    .style = arex::kernels::TerminalStyle::Normal,
+                    .foreground = arex::kernels::TerminalForeground::Default,
+                    .repeat_count = 78
+                },
+                arex::kernels::TerminalTextSegment{
+                    .text = "┘",
                     .style = arex::kernels::TerminalStyle::Normal,
                     .foreground = arex::kernels::TerminalForeground::Default
                 }
             },
-            .segment_count = 1,
+            .segment_count = 3,
             .selected = false
         }
     };

@@ -7,6 +7,37 @@
 
 namespace arex {
 
+namespace {
+
+void write_right_aligned_header(
+    std::array<char, 256>& table,
+    std::size_t column_start,
+    std::string_view label
+) noexcept {
+    constexpr std::size_t column_width = 8;
+    if (column_start >= table.size()) {
+        return;
+    }
+    const std::size_t available =
+        std::min(
+            column_width,
+            table.size() - column_start
+        );
+    const std::size_t text_size =
+        std::min(label.size(), available);
+    const std::size_t text_start =
+        available >= text_size
+            ? available - text_size
+            : std::size_t{0};
+    std::memcpy(
+        table.data() + column_start + text_start,
+        label.data(),
+        text_size
+    );
+}
+
+} // namespace
+
 std::size_t LocationHeaderRenderer::render(
     TerminalLineBuffer& buffer,
     std::string_view current_path,
@@ -16,7 +47,8 @@ std::size_t LocationHeaderRenderer::render(
         buffer,
         current_path,
         terminal_cols,
-        OptionsState{}
+        OptionsState{},
+        0
     );
 }
 
@@ -25,6 +57,57 @@ std::size_t LocationHeaderRenderer::render(
     std::string_view current_path,
     std::size_t terminal_cols,
     const OptionsState& state
+) noexcept {
+    return render(
+        buffer,
+        current_path,
+        terminal_cols,
+        state,
+        0
+    );
+}
+
+std::size_t LocationHeaderRenderer::render(
+    TerminalLineBuffer& buffer,
+    std::string_view current_path,
+    std::size_t terminal_cols,
+    const OptionsState& state,
+    std::size_t longest_name
+) noexcept {
+    const std::size_t name_column_start =
+        state.name_column_start();
+    constexpr std::size_t column_width = 8;
+    const std::size_t size_column_start =
+        name_column_start + longest_name + 2;
+    const std::size_t depth_column_start =
+        size_column_start + column_width;
+    const std::size_t dirs_column_start =
+        depth_column_start + column_width;
+    const std::size_t files_column_start =
+        dirs_column_start + column_width;
+    return render(
+        buffer,
+        current_path,
+        terminal_cols,
+        state,
+        name_column_start,
+        size_column_start,
+        depth_column_start,
+        dirs_column_start,
+        files_column_start
+    );
+}
+
+std::size_t LocationHeaderRenderer::render(
+    TerminalLineBuffer& buffer,
+    std::string_view current_path,
+    std::size_t terminal_cols,
+    const OptionsState& state,
+    std::size_t name_column_start,
+    std::size_t size_column_start,
+    std::size_t depth_column_start,
+    std::size_t dirs_column_start,
+    std::size_t files_column_start
 ) noexcept {
     if (terminal_cols == 0) {
         return 0;
@@ -129,12 +212,54 @@ std::size_t LocationHeaderRenderer::render(
 
     if (table_size < terminal_cols &&
         table_size + 4 <= _table_text.size()) {
+        if (name_column_start > table_size &&
+            name_column_start <= terminal_cols &&
+            name_column_start + 4 <= _table_text.size()) {
+            table_size = name_column_start;
+        }
         std::memcpy(
             _table_text.data() + table_size,
             "NAME",
             4
         );
         table_size += 4;
+        constexpr std::size_t column_width = 8;
+
+        if (state.is_enabled(OptionIndex::Size)) {
+            write_right_aligned_header(
+                _table_text,
+                size_column_start,
+                "SIZE"
+            );
+        }
+        if (state.is_enabled(OptionIndex::DirDepth)) {
+            write_right_aligned_header(
+                _table_text,
+                depth_column_start,
+                "DEPTH"
+            );
+        }
+        if (state.is_enabled(OptionIndex::DirCount)) {
+            write_right_aligned_header(
+                _table_text,
+                dirs_column_start,
+                "DIRS"
+            );
+            write_right_aligned_header(
+                _table_text,
+                files_column_start,
+                "FILES"
+            );
+        }
+
+        table_size =
+            std::max(
+                table_size,
+                std::min(
+                    terminal_cols,
+                    files_column_start + column_width
+                )
+            );
     }
 
     const std::size_t table_display_size =

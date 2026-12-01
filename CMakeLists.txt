@@ -26,6 +26,8 @@ add_library(arex_core STATIC
     src/terminal_line_buffer.cpp
     src/renderers/location_header_renderer.cpp
     src/renderers/options_header_renderer.cpp
+    src/renderers/options_menu_header_renderer.cpp
+    src/renderers/preview_header_renderer.cpp
     src/renderers/preview_renderer.cpp
     src/renderers/menu_renderer.cpp
     src/renderers/options_renderer.cpp

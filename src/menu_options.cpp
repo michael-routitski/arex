@@ -57,14 +57,28 @@ void MenuOptions::rebuild_render_menu() {
     }
     _render_state.options_items = _option_items;
     _render_state.options_item_count = OptionsState::count_value;
+    _render_state.name_column_start =
+        _state.name_column_start();
+    _render_state.size_column_start =
+        _render_state.name_column_start +
+        _render_state.longest_name + 2;
+    constexpr std::size_t column_width = 8;
+    _render_state.depth_column_start =
+        _render_state.size_column_start +
+        column_width;
+    _render_state.dirs_column_start =
+        _render_state.depth_column_start +
+        column_width;
+    _render_state.files_column_start =
+        _render_state.dirs_column_start +
+        column_width;
 }
 
 void MenuOptions::open() {
     _selected_index = 0;
     _render_state.options_menu_visible = true;
     _render_state.selected_index = 0;
-    _render_state.status_message =
-        "[Options] Left/Esc to close, Right/Enter to toggle";
+    _render_state.status_message.clear();
     rebuild_render_menu();
 }
 

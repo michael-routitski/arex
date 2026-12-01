@@ -232,7 +232,11 @@ void TerminalKernel::append_segment(
             break;
     }
 
-    append_output(segment.text);
+    const std::size_t repeat_count =
+        segment.repeat_count;
+    for (std::size_t i = 0; i < repeat_count; ++i) {
+        append_output(segment.text);
+    }
 }
 
 void TerminalKernel::flush_output() {

@@ -4,6 +4,8 @@
 #include <arex/kernels/terminal_kernel.hpp>
 #include <arex/renderers/location_header_renderer.hpp>
 #include <arex/renderers/options_header_renderer.hpp>
+#include <arex/renderers/options_menu_header_renderer.hpp>
+#include <arex/renderers/preview_header_renderer.hpp>
 #include <arex/renderers/menu_renderer.hpp>
 #include <arex/renderers/options_renderer.hpp>
 #include <arex/renderers/preview_renderer.hpp>
@@ -60,6 +62,7 @@ struct MenuItem {
     bool attributes_visible{false};
     bool created_visible{false};
     bool modified_visible{false};
+    std::size_t name_width{0};
     std::uint32_t directory_id{0};
     std::string_view action_label{};
     kernels::TerminalForeground action_label_foreground{
@@ -74,6 +77,9 @@ struct RenderState {
     OptionsState options;
     std::vector<std::string> preview_lines;
     bool preview_overflow{false};
+    bool preview_zoom{false};
+    std::size_t preview_scroll{0};
+    std::string preview_zoom_path;
     std::vector<MenuItem> menu_items;
     std::size_t selected_index{0};
     std::size_t menu_viewport_start{0};
@@ -81,6 +87,12 @@ struct RenderState {
     bool menu_viewport_start_override{false};
     std::string current_path;
     std::string status_message;
+    std::size_t longest_name{0};
+    std::size_t name_column_start{58};
+    std::size_t size_column_start{60};
+    std::size_t depth_column_start{68};
+    std::size_t dirs_column_start{76};
+    std::size_t files_column_start{84};
     bool options_menu_visible{false};
     std::array<OptionItem, 8> options_items{};
     std::size_t options_item_count{8};
@@ -124,7 +136,9 @@ private:
     TerminalLineBuffer _line_buffer;
     kernels::TerminalKernel _terminal_kernel;
     OptionsHeaderRenderer _options_header_renderer;
+    OptionsMenuHeaderRenderer _options_menu_header_renderer;
     LocationHeaderRenderer _location_header_renderer;
+    PreviewHeaderRenderer _preview_header_renderer;
     PreviewRenderer _preview_renderer;
     MenuRenderer _menu_renderer;
     OptionsRenderer _options_renderer;

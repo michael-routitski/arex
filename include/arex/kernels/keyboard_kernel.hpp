@@ -27,6 +27,7 @@ enum class KeyCode : std::uint8_t {
     Six,
     Seven,
     Eight,
+    Backslash,
     Unknown
 };
 

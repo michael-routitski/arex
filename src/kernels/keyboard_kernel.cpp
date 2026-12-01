@@ -78,6 +78,7 @@ KeyCode KeyboardKernel::read_key_nonblocking() {
         case '6': return KeyCode::Six;
         case '7': return KeyCode::Seven;
         case '8': return KeyCode::Eight;
+        case '\\': return KeyCode::Backslash;
         default: break;
     }
 

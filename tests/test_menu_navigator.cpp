@@ -31,6 +31,45 @@ int main() {
     }
     assert(saw_directory);
 
+    std::size_t first_regular_index =
+        navigator.scanned_items().size();
+    for (std::size_t i = 0;
+         i < navigator.scanned_items().size();
+         ++i) {
+        if (navigator.scanned_items()[i].type ==
+            arex::FileType::Regular) {
+            first_regular_index = i;
+            break;
+        }
+    }
+    if (first_regular_index <
+        navigator.scanned_items().size()) {
+        navigator.selected_index() = first_regular_index;
+        navigator.render_state().selected_index =
+            first_regular_index;
+        navigator.handle_key(
+            arex::kernels::KeyCode::Backslash
+        );
+        assert(navigator.render_state().preview_zoom);
+        assert(!navigator.render_state().preview_zoom_path.empty());
+        assert(!navigator.render_state().preview_lines.empty());
+
+        navigator.handle_key(
+            arex::kernels::KeyCode::Down
+        );
+        navigator.handle_key(
+            arex::kernels::KeyCode::PageDown
+        );
+        navigator.handle_key(
+            arex::kernels::KeyCode::Right
+        );
+        navigator.handle_key(
+            arex::kernels::KeyCode::Backslash
+        );
+        assert(!navigator.render_state().preview_zoom);
+        assert(navigator.render_state().preview_zoom_path.empty());
+    }
+
     std::size_t first_directory_index =
         navigator.scanned_items().size();
     for (std::size_t i = 0;

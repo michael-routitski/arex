@@ -28,6 +28,14 @@ int main() {
     const std::filesystem::path directory = temp / "sample-dir";
     std::filesystem::create_directory(directory);
     ::chmod(directory.c_str(), 0750);
+    const std::filesystem::path nested = temp / "nested";
+    std::filesystem::create_directories(nested);
+    {
+        std::ofstream stream(
+            nested / "deep-file-name-much-longer-than-root.txt"
+        );
+        stream << "nested";
+    }
 
     arex::DirectoryScanner scanner;
     std::vector<arex::DirectoryItem> items;
@@ -42,6 +50,7 @@ int main() {
         assert(item.attributes[10] == '\0');
         assert(item.created_text[0] != '\0');
         assert(item.modified_text[0] != '\0');
+        assert(item.longest_name == 10);
         if (item.name == "sample.txt") {
             saw_file = true;
             assert(item.file_size == 8);

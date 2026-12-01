@@ -130,10 +130,41 @@ void MenuNavigator::assign_directory_ids() {
     }
 }
 
+void MenuNavigator::recalculate_column_layout() noexcept {
+    _render_state.name_column_start =
+        _render_state.options.name_column_start();
+    _render_state.size_column_start =
+        _render_state.name_column_start +
+        _render_state.longest_name + 2;
+    constexpr std::size_t column_width = 8;
+    _render_state.depth_column_start =
+        _render_state.size_column_start +
+        column_width;
+    _render_state.dirs_column_start =
+        _render_state.depth_column_start +
+        column_width;
+    _render_state.files_column_start =
+        _render_state.dirs_column_start +
+        column_width;
+}
+
 void MenuNavigator::update_render_menu() {
     _render_state.menu_items.clear();
     _render_state.menu_items.reserve(_scanned_items.size() + 2);
     assign_directory_ids();
+
+    std::size_t longest_name = 0;
+    for (const DirectoryItem& item : _scanned_items) {
+        if (item.type == FileType::Regular ||
+            item.type == FileType::Directory) {
+            longest_name = std::max(
+                longest_name,
+                item.longest_name
+            );
+        }
+    }
+    _render_state.longest_name = longest_name;
+    recalculate_column_layout();
 
     for (const std::uint32_t directory_id :
          _active_directory_ids) {
@@ -286,6 +317,7 @@ void MenuNavigator::update_render_menu() {
             .attributes_visible = attributes_visible,
             .created_visible = created_visible,
             .modified_visible = modified_visible,
+            .name_width = item.name_width,
             .directory_id =
                 item.type == FileType::Directory
                     ? item.directory_id
@@ -379,6 +411,80 @@ void MenuNavigator::update_preview() {
             "[ Error reading preview ]"
         );
     }
+}
+
+void MenuNavigator::open_preview_zoom() {
+    if (_selected_index >= _scanned_items.size()) {
+        return;
+    }
+
+    const DirectoryItem& selected =
+        _scanned_items[_selected_index];
+    if (selected.type == FileType::Directory ||
+        selected.type == FileType::Unknown ||
+        selected.type == FileType::Other) {
+        return;
+    }
+
+    const std::filesystem::path target =
+        _current_dir / selected.name;
+    std::error_code file_ec;
+    if (!std::filesystem::is_regular_file(target, file_ec) ||
+        file_ec) {
+        return;
+    }
+    _render_state.preview_zoom_path =
+        target.lexically_normal().string();
+    _render_state.preview_lines.clear();
+    _render_state.preview_overflow = false;
+    _render_state.preview_scroll = 0;
+
+    PreviewResult result;
+    if (_previewer.read_entire_file(
+            target,
+            _preview_buffer,
+            result
+        )) {
+        if (result.is_binary) {
+            _render_state.preview_lines.emplace_back(
+                "[ Binary File ]"
+            );
+        } else if (result.is_empty) {
+            _render_state.preview_lines.emplace_back(
+                "[ Empty File ]"
+            );
+        } else {
+            _render_state.preview_lines.reserve(result.lines.size());
+            for (const std::string_view line_view : result.lines) {
+                _render_state.preview_lines.emplace_back(line_view);
+            }
+        }
+    } else {
+        _render_state.preview_lines.emplace_back(
+            "[ Error reading preview ]"
+        );
+    }
+    _render_state.preview_zoom = true;
+}
+
+void MenuNavigator::close_preview_zoom() {
+    _render_state.preview_zoom = false;
+    _render_state.preview_scroll = 0;
+    _render_state.preview_zoom_path.clear();
+    update_preview();
+}
+
+std::size_t MenuNavigator::zoom_preview_visible_rows() const noexcept {
+    const TerminalSize terminal =
+        TerminalCanvas::get_terminal_size();
+    const std::size_t current_lines =
+        std::min(
+            terminal.rows,
+            TerminalLineBuffer::capacity_value
+        );
+    return current_lines > 1
+        ? current_lines - 1
+        : std::size_t{0};
 }
 
 void MenuNavigator::refresh() {
@@ -546,6 +652,67 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
     const std::size_t total_menu_count = _scanned_items.size() + 2;
     _render_state.menu_viewport_start_override = false;
 
+    if (_render_state.preview_zoom) {
+        const std::size_t visible_rows =
+            zoom_preview_visible_rows();
+        const std::size_t max_scroll =
+            visible_rows < _render_state.preview_lines.size()
+                ? _render_state.preview_lines.size() - visible_rows
+                : std::size_t{0};
+
+        switch (key) {
+            case kernels::KeyCode::Up:
+                if (_render_state.preview_scroll > 0) {
+                    --_render_state.preview_scroll;
+                }
+                break;
+            case kernels::KeyCode::Down:
+                if (_render_state.preview_scroll < max_scroll) {
+                    ++_render_state.preview_scroll;
+                }
+                break;
+            case kernels::KeyCode::PageUp:
+                _render_state.preview_scroll =
+                    visible_rows <
+                            _render_state.preview_scroll
+                        ? _render_state.preview_scroll -
+                            visible_rows
+                        : std::size_t{0};
+                break;
+            case kernels::KeyCode::PageDown:
+                _render_state.preview_scroll =
+                    visible_rows > 0
+                        ? std::min(
+                            max_scroll,
+                            _render_state.preview_scroll +
+                                visible_rows
+                        )
+                        : std::size_t{0};
+                break;
+            case kernels::KeyCode::Home:
+                _render_state.preview_scroll = 0;
+                break;
+            case kernels::KeyCode::End:
+                _render_state.preview_scroll = max_scroll;
+                break;
+            case kernels::KeyCode::Left:
+            case kernels::KeyCode::Backspace:
+            case kernels::KeyCode::Backslash:
+                close_preview_zoom();
+                break;
+            case kernels::KeyCode::Escape:
+                abort_directory_size_scan();
+                _running = false;
+                break;
+            case kernels::KeyCode::Right:
+            case kernels::KeyCode::Enter:
+                break;
+            default:
+                break;
+        }
+        return MenuEvent{};
+    }
+
     switch (key) {
         case kernels::KeyCode::Up:
             if (_selected_index > 0) {
@@ -708,6 +875,9 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
         case kernels::KeyCode::Seven:
             _render_state.options.toggle(OptionIndex::Preview);
             _render_state.status_message.clear();
+            break;
+        case kernels::KeyCode::Backslash:
+            open_preview_zoom();
             break;
         default:
             break;

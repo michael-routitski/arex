@@ -26,7 +26,6 @@ inline constexpr std::string_view INFO_PREFIX = " -- ";
 inline constexpr std::string_view SELECTED_PREFIX = " > ";
 inline constexpr std::string_view UNSELECTED_PREFIX = "   ";
 
-inline constexpr std::size_t PREVIEW_MAX_WIDTH = 104;
 inline constexpr std::size_t PREVIEW_PREFIX_WIDTH = 2;
 inline constexpr std::size_t PREVIEW_TOP_LABEL_WIDTH = 11;
 

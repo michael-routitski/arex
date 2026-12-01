@@ -74,6 +74,21 @@ struct OptionsState {
             bits ^= std::uint64_t{1} << position;
         }
     }
+
+    [[nodiscard]] constexpr std::size_t name_column_start() const noexcept {
+        constexpr std::size_t prefix_and_label_width = 10;
+        std::size_t start = prefix_and_label_width;
+        if (is_enabled(OptionIndex::Attributes)) {
+            start += 12;
+        }
+        if (is_enabled(OptionIndex::Created)) {
+            start += 18;
+        }
+        if (is_enabled(OptionIndex::Modified)) {
+            start += 18;
+        }
+        return start;
+    }
 };
 
 static_assert(

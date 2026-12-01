@@ -33,6 +33,11 @@ public:
         std::vector<char>& out_buffer,
         PreviewResult& out_result
     );
+    [[nodiscard]] bool read_entire_file(
+        const std::filesystem::path& path,
+        std::vector<char>& out_buffer,
+        PreviewResult& out_result
+    );
 
 private:
     std::size_t _max_lines{16};

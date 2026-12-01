@@ -1,5 +1,7 @@
 #include <arex/renderers/location_header_renderer.hpp>
 #include <arex/renderers/options_header_renderer.hpp>
+#include <arex/renderers/options_menu_header_renderer.hpp>
+#include <arex/renderers/preview_header_renderer.hpp>
 #include <arex/renderers/menu_renderer.hpp>
 #include <arex/renderers/options_renderer.hpp>
 #include <arex/renderers/preview_renderer.hpp>
@@ -35,6 +37,22 @@ int main() {
             }
             return count;
         };
+    auto terminal_line_width =
+        [&utf8_character_count](
+            const arex::kernels::TerminalLine& line
+        ) noexcept {
+            std::size_t width = 0;
+            for (std::size_t i = 0;
+                 i < line.segment_count;
+                 ++i) {
+                const arex::kernels::TerminalTextSegment& segment =
+                    line.segments[i];
+                width +=
+                    utf8_character_count(segment.text) *
+                    segment.repeat_count;
+            }
+            return width;
+        };
 
     arex::OptionsHeaderRenderer options_header;
     assert(options_header.render(buffer, 256) == 1);
@@ -65,6 +83,20 @@ int main() {
            arex::kernels::TerminalStyle::Bold);
     assert(mixed_header.segments[6].style ==
            arex::kernels::TerminalStyle::Dim);
+
+    buffer.reset();
+    arex::OptionsMenuHeaderRenderer options_menu_header;
+    assert(options_menu_header.render(buffer, 80) == 2);
+    assert(buffer.lines()[0].background ==
+           arex::kernels::TerminalBackground::DarkGrey);
+    assert(buffer.lines()[0].segments[0].text ==
+           " [Options] ");
+    assert(buffer.lines()[0].segments[0].style ==
+           arex::kernels::TerminalStyle::Bold);
+    assert(buffer.lines()[1].background ==
+           arex::kernels::TerminalBackground::DarkGrey);
+    assert(buffer.lines()[1].segments[0].text ==
+           "Left/Esc to close, Right/Enter to toggle");
 
     buffer.reset();
     assert(options_header.render(
@@ -119,6 +151,27 @@ int main() {
            std::size_t{58});
 
     buffer.reset();
+    arex::OptionsState table_options;
+    assert(location_header.render(
+               buffer,
+               "/tmp/project",
+               120,
+               table_options,
+               12
+           ) == 2);
+    const arex::kernels::TerminalLine metadata_header =
+        buffer.lines()[1];
+    assert(metadata_header.segment_count == 1);
+    assert(metadata_header.segments[0].text.find("SIZE") ==
+           std::size_t{76});
+    assert(metadata_header.segments[0].text.find("DEPTH") ==
+           std::size_t{83});
+    assert(metadata_header.segments[0].text.find("DIRS") ==
+           std::size_t{92});
+    assert(metadata_header.segments[0].text.find("FILES") ==
+           std::size_t{99});
+
+    buffer.reset();
     arex::PreviewRenderer preview;
     const arex::kernels::TerminalSize terminal{
         .rows = 24,
@@ -141,13 +194,16 @@ int main() {
         3
     ) == 5);
     assert(buffer.size() == 5);
-    assert(buffer.lines()[0].segment_count == 1);
+    assert(buffer.lines()[0].segment_count == 3);
+    assert(buffer.lines()[0].segments[
+               buffer.lines()[0].segment_count - 1
+           ].text == "┐");
     assert(buffer.lines()[3].segment_count >= 2);
 
     buffer.reset();
     const arex::kernels::TerminalSize wide_terminal{
         .rows = 24,
-        .cols = arex::terminal_constants::PREVIEW_MAX_WIDTH
+        .cols = 120
     };
     std::array<std::string, 1> wide_preview_lines{"wide"};
     assert(preview.render(
@@ -157,16 +213,70 @@ int main() {
         wide_terminal,
         1
     ) == 3);
-    assert(utf8_character_count(
-               buffer.lines()[0].segments[0].text
-           ) ==
-           arex::terminal_constants::PREVIEW_MAX_WIDTH);
-    assert(buffer.lines()[0].segments[0].text.ends_with("┐"));
-    assert(utf8_character_count(
-               buffer.lines()[2].segments[0].text
-           ) ==
-           arex::terminal_constants::PREVIEW_MAX_WIDTH);
-    assert(buffer.lines()[2].segments[0].text.ends_with("┘"));
+    assert(terminal_line_width(buffer.lines()[0]) == 120);
+    assert(terminal_line_width(buffer.lines()[1]) == 120);
+    assert(terminal_line_width(buffer.lines()[2]) == 120);
+    assert(buffer.lines()[0].segments[
+               buffer.lines()[0].segment_count - 1
+           ].text == "┐");
+    assert(buffer.lines()[2].segments[
+               buffer.lines()[2].segment_count - 1
+           ].text == "┘");
+
+    buffer.reset();
+    arex::PreviewHeaderRenderer preview_header;
+    assert(preview_header.render(
+               buffer,
+               80,
+               "/tmp/project/preview.txt"
+           ) == 1);
+    assert(buffer.lines()[0].background ==
+           arex::kernels::TerminalBackground::DarkGrey);
+    assert(buffer.lines()[0].segment_count == 2);
+    assert(buffer.lines()[0].segments[0].style ==
+           arex::kernels::TerminalStyle::Bold);
+    assert(buffer.lines()[0].segments[0].text == "Viewing ");
+    assert(buffer.lines()[0].segments[1].text ==
+           "/tmp/project/preview.txt");
+
+    buffer.reset();
+    std::array<std::string, 4> zoom_lines{
+        "first",
+        "second",
+        "third",
+        "fourth"
+    };
+    assert(preview.render_zoom(
+               buffer,
+               std::span<const std::string>(zoom_lines),
+               terminal,
+               3,
+               1
+           ) == 3);
+    assert(buffer.size() == 3);
+    assert(terminal_line_width(buffer.lines()[0]) == 80);
+    assert(terminal_line_width(buffer.lines()[1]) == 80);
+    assert(terminal_line_width(buffer.lines()[2]) == 80);
+    assert(buffer.lines()[0].segments[0].text == "second");
+    assert(buffer.lines()[0].segments[0].style ==
+           arex::kernels::TerminalStyle::Dimmer);
+    assert(buffer.lines()[1].segments[0].style ==
+           arex::kernels::TerminalStyle::Dim);
+    assert(buffer.lines()[2].segments[0].style ==
+           arex::kernels::TerminalStyle::Normal);
+
+    buffer.reset();
+    assert(preview.render_zoom(
+               buffer,
+               std::span<const std::string>(zoom_lines),
+               terminal,
+               3,
+               0
+           ) == 3);
+    assert(buffer.lines()[1].segments[0].style ==
+           arex::kernels::TerminalStyle::Dim);
+    assert(buffer.lines()[2].segments[0].style ==
+           arex::kernels::TerminalStyle::Dimmer);
 
     buffer.reset();
     std::array<arex::MenuItem, 3> menu_items{
@@ -208,7 +318,8 @@ int main() {
             2,
             false,
             0,
-            80
+            120,
+            12
         );
     assert(menu_result.viewport.start == 0);
     assert(menu_result.viewport.end == 2);
@@ -225,9 +336,71 @@ int main() {
         }
         directory_menu_text.append(segment.text);
     }
-    assert(directory_menu_text.find(
-               "[   1.0 KB, D:2, D:12 F:48]"
-           ) != std::string::npos);
+    bool saw_dim_file_variable_metadata = false;
+    bool saw_depth_column = false;
+    bool saw_dirs_column = false;
+    bool saw_files_column = false;
+    for (const arex::kernels::TerminalTextSegment& segment :
+         buffer.lines()[1].segments) {
+        if (segment.text.find("1.0 KB") != std::string::npos) {
+            assert(segment.style ==
+                   arex::kernels::TerminalStyle::Dim);
+            assert(segment.foreground ==
+                   arex::kernels::TerminalForeground::Default);
+            assert(segment.text.find("[") == std::string::npos);
+            assert(segment.text.find("]") == std::string::npos);
+            saw_dim_file_variable_metadata = true;
+        }
+        if (segment.text.find("       2") != std::string::npos) {
+            saw_depth_column = true;
+        }
+        if (segment.text.find("      12") != std::string::npos) {
+            saw_dirs_column = true;
+        }
+        if (segment.text.find("      48") != std::string::npos) {
+            saw_files_column = true;
+        }
+    }
+    assert(saw_dim_file_variable_metadata);
+    assert(saw_depth_column);
+    assert(saw_dirs_column);
+    assert(saw_files_column);
+
+    buffer.reset();
+    std::array<arex::MenuItem, 1> long_menu_items{
+        arex::MenuItem{
+            .name = "very-long-directory-name-that-must-not-wrap/"
+                    "abcdefghijklmnopqrstuvwxyz",
+            .kind = arex::ItemKind::Directory,
+            .directory_size_status =
+                arex::DirectorySizeStatus::Ready,
+            .directory_size = 1024,
+            .directory_depth_status =
+                arex::DirectorySizeStatus::Ready,
+            .directory_max_depth = 12,
+            .directory_count_status =
+                arex::DirectorySizeStatus::Ready,
+            .directory_subdirectory_count = 30,
+            .directory_file_count = 300,
+            .attributes = {
+                'd','r','w','x','r','w','x','r','-','x'
+            },
+            .attributes_visible = true
+        }
+    };
+    arex::MenuRenderer long_menu;
+    const arex::MenuRenderResult long_menu_result =
+        long_menu.render(
+            buffer,
+            std::span<const arex::MenuItem>(long_menu_items),
+            0,
+            1,
+            false,
+            0,
+            40
+        );
+    assert(long_menu_result.rendered_lines == 1);
+    assert(terminal_line_width(buffer.lines()[0]) <= 40);
 
     buffer.reset();
     std::array<arex::MenuItem, 3> directory_size_items{
@@ -272,7 +445,7 @@ int main() {
     }
     assert(waiting_row.find("waiting") != std::string::npos);
     assert(waiting_row.find("waiting/") != std::string::npos);
-    assert(waiting_row.find("[...]") != std::string::npos);
+    assert(waiting_row.find("...") != std::string::npos);
 
     std::string ready_row;
     for (const arex::kernels::TerminalTextSegment& segment :
@@ -343,7 +516,7 @@ int main() {
         2,
         false,
         0,
-        80
+        120
     );
     std::string first_row;
     for (const arex::kernels::TerminalTextSegment& segment :
@@ -360,8 +533,48 @@ int main() {
            std::string::npos);
     assert(first_row.find("document.txt") !=
            std::string::npos);
-    assert(first_row.find("[") != std::string::npos);
-    assert(first_row.find("1.0 KB") != std::string::npos);
+    assert(terminal_line_width(buffer.lines()[0]) <= 120);
+
+    bool saw_dim_attributes = false;
+    bool saw_dim_created = false;
+    bool saw_dim_modified = false;
+    bool saw_dim_variable_metadata = false;
+    for (const arex::kernels::TerminalTextSegment& segment :
+         buffer.lines()[0].segments) {
+        if (segment.text.find("-rw-r--r--") != std::string::npos ||
+            segment.text.find("2026-11-30 15:00") !=
+                std::string::npos ||
+            segment.text.find("2026-11-30 15:10") !=
+                std::string::npos ||
+            segment.text.find("1.0 KB") != std::string::npos) {
+            assert(segment.style ==
+                   arex::kernels::TerminalStyle::Dim);
+            assert(segment.foreground ==
+                   arex::kernels::TerminalForeground::Default);
+        }
+        if (segment.text.find("-rw-r--r--") !=
+            std::string::npos) {
+            saw_dim_attributes = true;
+        }
+        if (segment.text.find("2026-11-30 15:00") !=
+            std::string::npos) {
+            saw_dim_created = true;
+        }
+        if (segment.text.find("2026-11-30 15:10") !=
+            std::string::npos) {
+            saw_dim_modified = true;
+        }
+        if (segment.text.find("1.0 KB") !=
+            std::string::npos) {
+            assert(segment.text.find("[") == std::string::npos);
+            assert(segment.text.find("]") == std::string::npos);
+            saw_dim_variable_metadata = true;
+        }
+    }
+    assert(saw_dim_attributes);
+    assert(saw_dim_created);
+    assert(saw_dim_modified);
+    assert(saw_dim_variable_metadata);
 
     buffer.reset();
     std::array<arex::MenuItem, 1> command_action{
