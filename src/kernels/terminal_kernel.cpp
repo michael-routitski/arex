@@ -109,7 +109,11 @@ void TerminalKernel::append_segment(
     TerminalBackground background
 ) {
     append_output(terminal_constants::ANSI_RESET);
-    if (background == TerminalBackground::DarkGrey) {
+    const TerminalBackground effective_background =
+        segment.background == TerminalBackground::Default
+            ? background
+            : segment.background;
+    if (effective_background == TerminalBackground::DarkGrey) {
         append_output(
             terminal_constants::ANSI_DARK_GREY_BACKGROUND
         );
@@ -117,20 +121,65 @@ void TerminalKernel::append_segment(
 
     switch (segment.style) {
         case TerminalStyle::Bold:
+        case TerminalStyle::MediumBold:
             append_output(terminal_constants::ANSI_BOLD);
             break;
         case TerminalStyle::Dim:
-            append_output(terminal_constants::ANSI_DIM);
-            break;
         case TerminalStyle::Dimmer:
             append_output(terminal_constants::ANSI_DIM);
             break;
+        case TerminalStyle::DimBold:
+        case TerminalStyle::DimmerBold:
+            append_output(terminal_constants::ANSI_BOLD);
+            append_output(terminal_constants::ANSI_DIM);
+            break;
+        case TerminalStyle::Full:
+        case TerminalStyle::Medium:
         case TerminalStyle::Normal:
             break;
     }
 
     switch (segment.style) {
+        case TerminalStyle::Full:
+            if (segment.foreground ==
+                TerminalForeground::Default) {
+                append_output(
+                    terminal_constants::ANSI_FULL_TEXT
+                );
+            } else {
+                switch (segment.foreground) {
+                    case TerminalForeground::Cyan:
+                        append_output(
+                            terminal_constants::ANSI_CYAN
+                        );
+                        break;
+                    case TerminalForeground::Green:
+                        append_output(
+                            terminal_constants::ANSI_GREEN
+                        );
+                        break;
+                    case TerminalForeground::Yellow:
+                        append_output(
+                            terminal_constants::ANSI_YELLOW
+                        );
+                        break;
+                    case TerminalForeground::Magenta:
+                        append_output(
+                            terminal_constants::ANSI_MAGENTA
+                        );
+                        break;
+                    case TerminalForeground::Red:
+                        append_output(
+                            terminal_constants::ANSI_RED
+                        );
+                        break;
+                    case TerminalForeground::Default:
+                        break;
+                }
+            }
+            break;
         case TerminalStyle::Dim:
+        case TerminalStyle::DimBold:
             switch (segment.foreground) {
                 case TerminalForeground::Cyan:
                     append_output(
@@ -164,7 +213,43 @@ void TerminalKernel::append_segment(
                     break;
             }
             break;
+        case TerminalStyle::Medium:
+        case TerminalStyle::MediumBold:
+            switch (segment.foreground) {
+                case TerminalForeground::Cyan:
+                    append_output(
+                        terminal_constants::ANSI_MEDIUM_CYAN
+                    );
+                    break;
+                case TerminalForeground::Green:
+                    append_output(
+                        terminal_constants::ANSI_MEDIUM_GREEN
+                    );
+                    break;
+                case TerminalForeground::Yellow:
+                    append_output(
+                        terminal_constants::ANSI_MEDIUM_YELLOW
+                    );
+                    break;
+                case TerminalForeground::Magenta:
+                    append_output(
+                        terminal_constants::ANSI_MEDIUM_MAGENTA
+                    );
+                    break;
+                case TerminalForeground::Red:
+                    append_output(
+                        terminal_constants::ANSI_MEDIUM_RED
+                    );
+                    break;
+                case TerminalForeground::Default:
+                    append_output(
+                        terminal_constants::ANSI_MEDIUM_TEXT
+                    );
+                    break;
+            }
+            break;
         case TerminalStyle::Dimmer:
+        case TerminalStyle::DimmerBold:
             switch (segment.foreground) {
                 case TerminalForeground::Cyan:
                     append_output(

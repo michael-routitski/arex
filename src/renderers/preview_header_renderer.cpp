@@ -19,13 +19,22 @@ std::size_t utf8_sequence_size(
         return 1;
     }
     if ((first & 0xE0U) == 0xC0U) {
-        return std::min<std::size_t>(2, text.size() - offset);
+        return std::min<std::size_t>(
+            terminal_constants::UTF8_TWO_BYTE_SEQUENCE,
+            text.size() - offset
+        );
     }
     if ((first & 0xF0U) == 0xE0U) {
-        return std::min<std::size_t>(3, text.size() - offset);
+        return std::min<std::size_t>(
+            terminal_constants::UTF8_THREE_BYTE_SEQUENCE,
+            text.size() - offset
+        );
     }
     if ((first & 0xF8U) == 0xF0U) {
-        return std::min<std::size_t>(4, text.size() - offset);
+        return std::min<std::size_t>(
+            terminal_constants::UTF8_FOUR_BYTE_SEQUENCE,
+            text.size() - offset
+        );
     }
     return 1;
 }

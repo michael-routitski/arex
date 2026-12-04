@@ -1,7 +1,6 @@
 #include <arex/size_formatter.hpp>
 
 #include <charconv>
-#include <format>
 #include <system_error>
 
 namespace arex {
@@ -14,7 +13,9 @@ void append_right_aligned(
     std::uint64_t value,
     std::size_t width
 ) noexcept {
-    char digits[20]{};
+    char digits[
+        size_digit_buffer_capacity
+    ]{};
     char* digits_end =
         digits + sizeof(digits);
     const auto result =
@@ -52,34 +53,11 @@ void append_right_aligned(
 } // namespace
 
 std::string format_size(std::uint64_t bytes) {
-    if (bytes < (std::uint64_t{1} << 10)) {
-        return std::format("{:6} B ", bytes);
-    }
-
-    int shift = 10;
-    std::string_view unit = "KB";
-    if (bytes >= (std::uint64_t{1} << 40)) {
-        shift = 40;
-        unit = "TB";
-    } else if (bytes >= (std::uint64_t{1} << 30)) {
-        shift = 30;
-        unit = "GB";
-    } else if (bytes >= (std::uint64_t{1} << 20)) {
-        shift = 20;
-        unit = "MB";
-    }
-
-    const std::uint64_t whole =
-        bytes >> shift;
-    const std::uint64_t tenths =
-        (((bytes >> (shift - 10)) & 1023ULL) *
-         10ULL) >>
-        10;
-    return std::format(
-        "{:4}.{} {}",
-        whole,
-        tenths,
-        unit
+    const FormattedSize result =
+        format_size_fixed(bytes);
+    return std::string(
+        result.text.data(),
+        result.length
     );
 }
 
@@ -87,15 +65,17 @@ FormattedSize format_size_fixed(
     std::uint64_t bytes
 ) noexcept {
     FormattedSize result{};
-    if (bytes < (std::uint64_t{1} << 10)) {
+    if (bytes <
+        (std::uint64_t{1} << size_kib_shift)) {
         std::size_t length = 0;
         append_right_aligned(
             result.text,
             length,
             bytes,
-            6
+            size_byte_field_width
         );
-        if (length + 3 <= result.text.size()) {
+        if (length + size_unit_suffix_width
+            <= result.text.size()) {
             result.text[length++] = ' ';
             result.text[length++] = 'B';
             result.text[length++] = ' ';
@@ -104,32 +84,36 @@ FormattedSize format_size_fixed(
         return result;
     }
 
-    int shift = 10;
+    int shift = size_kib_shift;
     std::string_view unit = "KB";
-    if (bytes >= (std::uint64_t{1} << 40)) {
-        shift = 40;
+    if (bytes >=
+        (std::uint64_t{1} << size_tib_shift)) {
+        shift = size_tib_shift;
         unit = "TB";
-    } else if (bytes >= (std::uint64_t{1} << 30)) {
-        shift = 30;
+    } else if (bytes >=
+               (std::uint64_t{1} << size_gib_shift)) {
+        shift = size_gib_shift;
         unit = "GB";
-    } else if (bytes >= (std::uint64_t{1} << 20)) {
-        shift = 20;
+    } else if (bytes >=
+               (std::uint64_t{1} << size_mib_shift)) {
+        shift = size_mib_shift;
         unit = "MB";
     }
 
     const std::uint64_t whole =
         bytes >> shift;
     const std::uint64_t tenths =
-        (((bytes >> (shift - 10)) & 1023ULL) *
-         10ULL) >>
-        10;
+        (((bytes >> (shift - size_unit_shift_bits)) &
+          size_tenths_mask) *
+         size_tenths_scale) >>
+        size_unit_shift_bits;
 
     std::size_t length = 0;
     append_right_aligned(
         result.text,
         length,
         whole,
-        4
+        size_unit_field_width
     );
     if (length < result.text.size()) {
         result.text[length++] = '.';

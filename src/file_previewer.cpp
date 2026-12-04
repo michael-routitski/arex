@@ -20,7 +20,11 @@ namespace arex {
 namespace {
 
 inline bool detect_binary(const char* data, std::size_t len) {
-    const std::size_t sample_size = std::min<std::size_t>(len, 512);
+    const std::size_t sample_size =
+        std::min<std::size_t>(
+            len,
+            file_previewer_binary_sample_size
+        );
     return std::memchr(data, 0, sample_size) != nullptr;
 }
 

@@ -48,21 +48,16 @@ int main() {
             .segments = {
                 arex::kernels::TerminalTextSegment{
                     .text = arex::terminal_constants::DIRNAME_LABEL,
-                    .style = arex::kernels::TerminalStyle::Dim,
+                    .style = arex::kernels::TerminalStyle::MediumBold,
                     .foreground = arex::kernels::TerminalForeground::Cyan
                 },
                 arex::kernels::TerminalTextSegment{
                     .text = dirname,
-                    .style = arex::kernels::TerminalStyle::Dim,
-                    .foreground = arex::kernels::TerminalForeground::Cyan
-                },
-                arex::kernels::TerminalTextSegment{
-                    .text = "/",
-                    .style = arex::kernels::TerminalStyle::Dim,
+                    .style = arex::kernels::TerminalStyle::MediumBold,
                     .foreground = arex::kernels::TerminalForeground::Cyan
                 }
             },
-            .segment_count = 3,
+            .segment_count = 2,
             .selected = false
         },
         {
@@ -156,7 +151,9 @@ int main() {
                 arex::kernels::TerminalTextSegment{
                     .text = "│ ",
                     .style = arex::kernels::TerminalStyle::Normal,
-                    .foreground = arex::kernels::TerminalForeground::Default
+                    .foreground = arex::kernels::TerminalForeground::Default,
+                    .repeat_count = 1,
+                    .background = arex::kernels::TerminalBackground::DarkGrey
                 },
                 arex::kernels::TerminalTextSegment{
                     .text = preview,
@@ -293,8 +290,8 @@ int main() {
 
     if (!final_frame_row_has_no_newline ||
         !lifecycle_format_valid ||
-        clean_frame.find("[FILE] .gitignore_global") == std::string::npos ||
-        clean_frame.find("[DIR] logs/") == std::string::npos ||
+        clean_frame.find("F .gitignore_global") == std::string::npos ||
+        clean_frame.find("D logs") == std::string::npos ||
         clean_frame.find("[>] Dir Actions ...") == std::string::npos ||
         clean_frame.find("[>] More Actions ...") == std::string::npos ||
         clean_frame.find("[>] Copy /very/") == std::string::npos ||
@@ -307,11 +304,15 @@ int main() {
         clean_frame.find("┘") == std::string::npos ||
         frame.find("\x1b[1m") == std::string::npos ||
         frame.find("\x1b[7m") != std::string::npos ||
-        frame.find("\x1b[38;2;0;128;128m") == std::string::npos ||
+        frame.find(
+            arex::kernels::terminal_constants::ANSI_MEDIUM_CYAN
+        ) == std::string::npos ||
         frame.find(
             arex::kernels::terminal_constants::ANSI_MAGENTA
         ) == std::string::npos ||
-        frame.find("\x1b[38;2;96;96;0m") == std::string::npos) {
+        frame.find(
+            arex::kernels::terminal_constants::ANSI_DIMMER_YELLOW
+        ) == std::string::npos) {
         std::cerr << frame;
         std::cerr << "Terminal kernel output does not match expected formatting\n";
         return 1;

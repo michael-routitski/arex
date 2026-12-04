@@ -9,6 +9,26 @@
 
 namespace arex {
 
+inline constexpr std::uint32_t
+    directory_size_scanner_default_worker_count = 8;
+inline constexpr std::size_t
+    directory_size_scanner_node_initial_capacity = 65536;
+inline constexpr std::size_t
+    directory_size_scanner_name_pool_initial_capacity =
+        1024 * 1024;
+inline constexpr std::size_t
+    directory_size_scanner_work_stack_initial_capacity = 16384;
+inline constexpr std::size_t
+    directory_size_scanner_event_batch_capacity = 512;
+inline constexpr std::size_t
+    directory_size_scanner_path_buffer_capacity = 4096;
+inline constexpr std::size_t
+    directory_size_scanner_ancestor_initial_capacity = 64;
+inline constexpr std::size_t
+    directory_size_scanner_local_names_initial_capacity = 8192;
+inline constexpr std::size_t
+    directory_size_scanner_local_children_initial_capacity = 256;
+
 using DirectorySizeScanId = std::uint64_t;
 
 enum class DirectorySizeEventType : std::uint8_t {
@@ -44,7 +64,8 @@ using DirectorySizeCallback =
 class DirectorySizeScanner {
 public:
     explicit DirectorySizeScanner(
-        std::uint32_t worker_count = 8
+        std::uint32_t worker_count =
+            directory_size_scanner_default_worker_count
     );
     ~DirectorySizeScanner();
 

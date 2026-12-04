@@ -3,6 +3,7 @@
 #include <arex/terminal_constants.hpp>
 
 #include <algorithm>
+#include <array>
 
 namespace arex {
 
@@ -16,13 +17,16 @@ TerminalSegment make_segment(
         kernels::TerminalStyle::Normal,
     kernels::TerminalForeground foreground =
         kernels::TerminalForeground::Default,
-    std::size_t repeat_count = 1
+    std::size_t repeat_count = 1,
+    kernels::TerminalBackground background =
+        kernels::TerminalBackground::Default
 ) noexcept {
     return TerminalSegment{
         .text = text,
         .style = style,
         .foreground = foreground,
-        .repeat_count = repeat_count
+        .repeat_count = repeat_count,
+        .background = background
     };
 }
 
@@ -33,11 +37,19 @@ void append_segment(
         kernels::TerminalStyle::Normal,
     kernels::TerminalForeground foreground =
         kernels::TerminalForeground::Default,
-    std::size_t repeat_count = 1
+    std::size_t repeat_count = 1,
+    kernels::TerminalBackground background =
+        kernels::TerminalBackground::Default
 ) noexcept {
     if (line.segment_count < line.segments.size()) {
         line.segments[line.segment_count++] =
-            make_segment(text, style, foreground, repeat_count);
+            make_segment(
+                text,
+                style,
+                foreground,
+                repeat_count,
+                background
+            );
     }
 }
 
@@ -54,13 +66,22 @@ std::size_t utf8_sequence_size(
         return 1;
     }
     if ((first & 0xE0U) == 0xC0U) {
-        return std::min<std::size_t>(2, contents.size() - offset);
+        return std::min<std::size_t>(
+            terminal_constants::UTF8_TWO_BYTE_SEQUENCE,
+            contents.size() - offset
+        );
     }
     if ((first & 0xF0U) == 0xE0U) {
-        return std::min<std::size_t>(3, contents.size() - offset);
+        return std::min<std::size_t>(
+            terminal_constants::UTF8_THREE_BYTE_SEQUENCE,
+            contents.size() - offset
+        );
     }
     if ((first & 0xF8U) == 0xF0U) {
-        return std::min<std::size_t>(4, contents.size() - offset);
+        return std::min<std::size_t>(
+            terminal_constants::UTF8_FOUR_BYTE_SEQUENCE,
+            contents.size() - offset
+        );
     }
     return 1;
 }
@@ -113,7 +134,9 @@ PreviewLayout PreviewRenderer::calculate_layout(
     return PreviewLayout{
         .terminal = terminal,
         .pane_width = terminal.cols,
-        .content_height = available_height / 3
+        .content_height =
+            available_height /
+            terminal_constants::PREVIEW_HEIGHT_DIVISOR
     };
 }
 
@@ -150,16 +173,19 @@ std::size_t PreviewRenderer::render(
         append_segment(top_separator, "┐");
     } else {
         append_segment(top_separator, "┌");
-        if (preview_width > 2) {
+        if (preview_width >
+            terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS) {
             append_segment(
                 top_separator,
                 "─",
                 kernels::TerminalStyle::Normal,
                 kernels::TerminalForeground::Default,
-                preview_width - 2
+                preview_width -
+                    terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS
             );
         }
-        if (preview_width > 1) {
+        if (preview_width >
+            terminal_constants::PREVIEW_DIMMER_ROW_OFFSET) {
             append_segment(top_separator, "┐");
         }
     }
@@ -174,9 +200,15 @@ std::size_t PreviewRenderer::render(
         kernels::TerminalStyle row_style =
             kernels::TerminalStyle::Normal;
         if (overflow) {
-            if (i + 2 == preview_height) {
+            if (i +
+                    terminal_constants::PREVIEW_DIM_ROW_OFFSET ==
+                preview_height) {
                 row_style = kernels::TerminalStyle::Dim;
-            } else if (i + 1 == preview_height) {
+            } else if (
+                i +
+                    terminal_constants::PREVIEW_DIMMER_ROW_OFFSET ==
+                preview_height
+            ) {
                 row_style = kernels::TerminalStyle::Dimmer;
             }
         }
@@ -193,30 +225,36 @@ std::size_t PreviewRenderer::render(
 
         append_segment(line, terminal_constants::PREVIEW_PREFIX);
         if (preview_width <=
-            terminal_constants::PREVIEW_PREFIX_WIDTH + 2) {
+            terminal_constants::PREVIEW_PREFIX_WIDTH +
+                terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS) {
             const std::size_t remaining =
                 preview_width >
                     terminal_constants::PREVIEW_PREFIX_WIDTH
                     ? preview_width -
                         terminal_constants::PREVIEW_PREFIX_WIDTH
                     : 0;
-            if (remaining >= 2) {
+            if (remaining >=
+                terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS) {
                 append_segment(line, " ", row_style);
                 append_segment(line, "│", row_style);
-            } else if (remaining == 1) {
+            } else if (
+                remaining ==
+                terminal_constants::PREVIEW_DIMMER_ROW_OFFSET
+            ) {
                 append_segment(line, "│", row_style);
             }
         } else {
             const std::size_t maximum =
                 preview_width -
                 terminal_constants::PREVIEW_PREFIX_WIDTH -
-                2;
+                terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS;
             const std::size_t character_count =
                 utf8_character_count(content);
             if (character_count > maximum) {
                 const std::size_t retained =
                     utf8_prefix_bytes(content, maximum);
-                if (maximum >= 2) {
+                if (maximum >=
+                    terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS) {
                     std::size_t second_last = 0;
                     std::size_t last = 0;
                     std::size_t offset = 0;
@@ -284,16 +322,19 @@ std::size_t PreviewRenderer::render(
         .selected = false
     };
     append_segment(bottom_separator, "└");
-    if (preview_width > 2) {
+    if (preview_width >
+        terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS) {
         append_segment(
             bottom_separator,
             "─",
             kernels::TerminalStyle::Normal,
             kernels::TerminalForeground::Default,
-            preview_width - 2
+            preview_width -
+                terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS
         );
     }
-    if (preview_width > 1) {
+    if (preview_width >
+        terminal_constants::PREVIEW_DIMMER_ROW_OFFSET) {
         append_segment(bottom_separator, "┘");
     }
     if (buffer.append(bottom_separator)) {
@@ -314,6 +355,10 @@ std::size_t PreviewRenderer::render_zoom(
         return 0;
     }
 
+    static constexpr std::array<std::string_view, 10> digits{
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"
+    };
+
     std::size_t rendered_lines = 0;
     const bool overflow =
         scroll_offset > 0 ||
@@ -331,16 +376,25 @@ std::size_t PreviewRenderer::render_zoom(
         if (overflow && scroll_offset > 0) {
             if (i == 0) {
                 row_style = kernels::TerminalStyle::Dimmer;
-            } else if (i == 1) {
+            } else if (
+                i ==
+                terminal_constants::PREVIEW_DIMMER_ROW_OFFSET
+            ) {
                 row_style = kernels::TerminalStyle::Dim;
             }
         }
         if (overflow &&
             scroll_offset + preview_height <
                 preview_lines.size()) {
-            if (i + 2 == preview_height) {
+            if (i +
+                    terminal_constants::PREVIEW_DIM_ROW_OFFSET ==
+                preview_height) {
                 row_style = kernels::TerminalStyle::Dim;
-            } else if (i + 1 == preview_height) {
+            } else if (
+                i +
+                    terminal_constants::PREVIEW_DIMMER_ROW_OFFSET ==
+                preview_height
+            ) {
                 row_style = kernels::TerminalStyle::Dimmer;
             }
         }
@@ -350,11 +404,88 @@ std::size_t PreviewRenderer::render_zoom(
             .selected = false
         };
 
+        const std::size_t gutter_width =
+            terminal_constants::ZOOM_GUTTER_WIDTH;
+        const std::size_t text_gap =
+            terminal_constants::ZOOM_GUTTER_TEXT_GAP;
+        if (terminal.cols >= gutter_width) {
+            std::size_t line_number =
+                line_index + std::size_t{1};
+            line_number =
+                std::min<std::size_t>(line_number, 9999);
+            std::array<std::size_t, 4> number_digits{};
+            std::size_t digit_count = 0;
+            std::size_t remaining = line_number;
+            while (remaining > 0 &&
+                   digit_count < number_digits.size()) {
+                number_digits[number_digits.size() -
+                              digit_count -
+                              1] =
+                    remaining % 10;
+                remaining /= 10;
+                ++digit_count;
+            }
+            if (digit_count == 0) {
+                number_digits[number_digits.size() - 1] = 0;
+                digit_count = 1;
+            }
+
+            const std::size_t leading_spaces =
+                terminal_constants::ZOOM_GUTTER_NUMBER_WIDTH -
+                digit_count;
+            if (leading_spaces > 0) {
+                append_segment(
+                    line,
+                    " ",
+                    kernels::TerminalStyle::Normal,
+                    kernels::TerminalForeground::Default,
+                    leading_spaces,
+                    kernels::TerminalBackground::DarkGrey
+                );
+            }
+            for (std::size_t digit_index =
+                     number_digits.size() - digit_count;
+                 digit_index < number_digits.size();
+                 ++digit_index) {
+                append_segment(
+                    line,
+                    digits[number_digits[digit_index]],
+                    kernels::TerminalStyle::Normal,
+                    kernels::TerminalForeground::Default,
+                    1,
+                    kernels::TerminalBackground::DarkGrey
+                );
+            }
+            append_segment(
+                line,
+                ":",
+                kernels::TerminalStyle::Normal,
+                kernels::TerminalForeground::Default,
+                1,
+                kernels::TerminalBackground::DarkGrey
+            );
+        }
+
+        if (terminal.cols > gutter_width &&
+            text_gap == terminal_constants::ZOOM_GUTTER_TEXT_GAP) {
+            append_segment(line, " ");
+        }
+
+        const std::size_t text_width =
+            terminal.cols >=
+                    gutter_width +
+                    text_gap
+                ? terminal.cols -
+                    gutter_width -
+                    text_gap
+                : 0;
         const std::size_t character_count =
             utf8_character_count(content);
-        if (character_count > terminal.cols) {
+        if (text_width == 0) {
+            // The terminal is too narrow to add a text column.
+        } else if (character_count > text_width) {
             const std::size_t retained =
-                utf8_prefix_bytes(content, terminal.cols);
+                utf8_prefix_bytes(content, text_width);
             append_segment(
                 line,
                 content.substr(0, retained),
@@ -363,8 +494,8 @@ std::size_t PreviewRenderer::render_zoom(
         } else {
             append_segment(line, content, row_style);
             const std::size_t padding =
-                character_count < terminal.cols
-                    ? terminal.cols - character_count
+                character_count < text_width
+                    ? text_width - character_count
                     : 0;
             if (padding > 0) {
                 append_segment(

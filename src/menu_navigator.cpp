@@ -8,10 +8,16 @@
 namespace arex {
 
 MenuNavigator::MenuNavigator()
-    : _previewer(65, 16384) {
-    _directory_metadata_cache.assign(65536, {});
+    : _previewer(
+          terminal_constants::PREVIEW_MAX_LINES + 1,
+          file_previewer_default_max_bytes
+      ) {
+    _directory_metadata_cache.assign(
+        directory_size_scanner_node_initial_capacity,
+        {}
+    );
     _directory_menu_indices.assign(
-        65536,
+        directory_size_scanner_node_initial_capacity,
         std::numeric_limits<std::size_t>::max()
     );
 }
@@ -133,10 +139,37 @@ void MenuNavigator::assign_directory_ids() {
 void MenuNavigator::recalculate_column_layout() noexcept {
     _render_state.name_column_start =
         _render_state.options.name_column_start();
+    std::size_t fixed_width = 0;
+    if (_render_state.options.is_enabled(
+            OptionIndex::Attributes
+        )) {
+        fixed_width +=
+            terminal_constants::ATTRIBUTE_COLUMN_SPACING;
+    }
+    if (_render_state.options.is_enabled(
+            OptionIndex::Created
+        )) {
+        fixed_width +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    if (_render_state.options.is_enabled(
+            OptionIndex::Modified
+        )) {
+        fixed_width +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    const std::size_t name_width =
+        _render_state.longest_name >
+            terminal_constants::MINIMUM_NAME_WIDTH
+            ? _render_state.longest_name
+            : terminal_constants::MINIMUM_NAME_WIDTH;
     _render_state.size_column_start =
         _render_state.name_column_start +
-        _render_state.longest_name + 2;
-    constexpr std::size_t column_width = 8;
+        name_width +
+        terminal_constants::NAME_METADATA_GAP +
+        fixed_width;
+    constexpr std::size_t column_width =
+        terminal_constants::TABLE_COLUMN_WIDTH;
     _render_state.depth_column_start =
         _render_state.size_column_start +
         column_width;
@@ -150,7 +183,10 @@ void MenuNavigator::recalculate_column_layout() noexcept {
 
 void MenuNavigator::update_render_menu() {
     _render_state.menu_items.clear();
-    _render_state.menu_items.reserve(_scanned_items.size() + 2);
+    _render_state.menu_items.reserve(
+        _scanned_items.size() +
+        terminal_constants::ROOT_ACTION_ROW_COUNT
+    );
     assign_directory_ids();
 
     std::size_t longest_name = 0;
@@ -191,9 +227,18 @@ void MenuNavigator::update_render_menu() {
             DirectorySizeStatus::None;
         std::uint32_t directory_subdirectory_count = 0;
         std::uint32_t directory_file_count = 0;
-        std::array<char, 11> attributes{};
-        std::array<char, 17> created_text{};
-        std::array<char, 17> modified_text{};
+        std::array<
+            char,
+            terminal_constants::ATTRIBUTE_TEXT_CAPACITY
+        > attributes{};
+        std::array<
+            char,
+            terminal_constants::TIMESTAMP_TEXT_CAPACITY
+        > created_text{};
+        std::array<
+            char,
+            terminal_constants::TIMESTAMP_TEXT_CAPACITY
+        > modified_text{};
         const bool attributes_visible =
             _render_state.options.is_enabled(
                 OptionIndex::Attributes
@@ -348,7 +393,8 @@ void MenuNavigator::update_render_menu() {
 void MenuNavigator::update_preview() {
     _render_state.preview_lines.clear();
     _render_state.preview_overflow = false;
-    constexpr std::size_t max_lines = 64;
+    constexpr std::size_t max_lines =
+        terminal_constants::PREVIEW_MAX_LINES;
 
     if (_scanned_items.empty() || _selected_index >= _scanned_items.size()) {
         if (_selected_index == _scanned_items.size()) {
@@ -649,7 +695,9 @@ void MenuNavigator::reconcile_directory_size_scan() {
 }
 
 MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
-    const std::size_t total_menu_count = _scanned_items.size() + 2;
+    const std::size_t total_menu_count =
+        _scanned_items.size() +
+        terminal_constants::ROOT_ACTION_ROW_COUNT;
     _render_state.menu_viewport_start_override = false;
 
     if (_render_state.preview_zoom) {

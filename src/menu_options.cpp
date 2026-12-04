@@ -4,11 +4,17 @@ namespace arex {
 
 namespace {
 
-constexpr std::array<std::string_view, 7> option_keys{
+constexpr std::array<
+    std::string_view,
+    OptionsState::count_value
+> option_keys{
     "[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]"
 };
 
-constexpr std::array<std::string_view, 7> option_labels{
+constexpr std::array<
+    std::string_view,
+    OptionsState::count_value
+> option_labels{
     "Size",
     "Depth",
     "Count",
@@ -59,10 +65,31 @@ void MenuOptions::rebuild_render_menu() {
     _render_state.options_item_count = OptionsState::count_value;
     _render_state.name_column_start =
         _state.name_column_start();
+    std::size_t fixed_width = 0;
+    if (_state.is_enabled(OptionIndex::Attributes)) {
+        fixed_width +=
+            terminal_constants::ATTRIBUTE_COLUMN_SPACING;
+    }
+    if (_state.is_enabled(OptionIndex::Created)) {
+        fixed_width +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    if (_state.is_enabled(OptionIndex::Modified)) {
+        fixed_width +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    const std::size_t name_width =
+        _render_state.longest_name >
+            terminal_constants::MINIMUM_NAME_WIDTH
+            ? _render_state.longest_name
+            : terminal_constants::MINIMUM_NAME_WIDTH;
     _render_state.size_column_start =
         _render_state.name_column_start +
-        _render_state.longest_name + 2;
-    constexpr std::size_t column_width = 8;
+        name_width +
+        terminal_constants::NAME_METADATA_GAP +
+        fixed_width;
+    constexpr std::size_t column_width =
+        terminal_constants::TABLE_COLUMN_WIDTH;
     _render_state.depth_column_start =
         _render_state.size_column_start +
         column_width;

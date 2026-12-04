@@ -14,17 +14,17 @@ int main() {
          ++index) {
         assert(state.is_enabled(index));
     }
-    assert(state.name_column_start() == 58);
+    assert(state.name_column_start() == 5);
 
     state.set(arex::OptionIndex::Preview, false);
     assert(!state.is_enabled(arex::OptionIndex::Preview));
     assert(state.is_enabled(arex::OptionIndex::Size));
-    assert(state.name_column_start() == 58);
+    assert(state.name_column_start() == 5);
 
     state.set(arex::OptionIndex::Attributes, false);
     state.set(arex::OptionIndex::Created, false);
     state.set(arex::OptionIndex::Modified, false);
-    assert(state.name_column_start() == 10);
+    assert(state.name_column_start() == 5);
 
     state.toggle(arex::OptionIndex::Preview);
     assert(state.is_enabled(arex::OptionIndex::Preview));

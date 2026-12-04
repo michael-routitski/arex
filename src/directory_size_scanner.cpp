@@ -118,12 +118,18 @@ struct DirectorySizeScanner::Implementation {
         }
 
         _nodes.clear();
-        _nodes.reserve(65536);
+        _nodes.reserve(
+            directory_size_scanner_node_initial_capacity
+        );
         _nodes.push_back(DirNode{});
         _name_pool.clear();
-        _name_pool.reserve(1024 * 1024);
+        _name_pool.reserve(
+            directory_size_scanner_name_pool_initial_capacity
+        );
         _work_stack.clear();
-        _work_stack.reserve(16384);
+        _work_stack.reserve(
+            directory_size_scanner_work_stack_initial_capacity
+        );
         _work_stack.push_back(WorkItem{
             .scan_id = _active_scan_id.load(),
             .node_index = 0
@@ -158,7 +164,9 @@ struct DirectorySizeScanner::Implementation {
     void poll() {
         DirectorySizeCallback callback;
         std::vector<DirectorySizeEvent> batch;
-        batch.reserve(512);
+        batch.reserve(
+            directory_size_scanner_event_batch_capacity
+        );
 
         {
             std::lock_guard lock(_mutex);
@@ -339,13 +347,21 @@ private:
 
     void worker_loop() {
         std::string path_buffer;
-        path_buffer.reserve(4096);
+        path_buffer.reserve(
+            directory_size_scanner_path_buffer_capacity
+        );
         std::vector<std::uint32_t> ancestor_scratch;
-        ancestor_scratch.reserve(64);
+        ancestor_scratch.reserve(
+            directory_size_scanner_ancestor_initial_capacity
+        );
         std::string local_names;
-        local_names.reserve(8192);
+        local_names.reserve(
+            directory_size_scanner_local_names_initial_capacity
+        );
         std::vector<LocalChild> local_children;
-        local_children.reserve(256);
+        local_children.reserve(
+            directory_size_scanner_local_children_initial_capacity
+        );
 
         while (true) {
             WorkItem work{};

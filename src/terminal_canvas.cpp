@@ -79,10 +79,12 @@ TerminalLayout TerminalCanvas::calculate_layout(
     );
     const std::size_t fixed_options_header_rows =
         state.options_menu_visible
-            ? std::size_t{2}
+            ? terminal_constants::LOCATION_HEADER_ROWS
             : std::size_t{1};
-    constexpr std::size_t fixed_location_header_rows = 2;
-    constexpr std::size_t preview_separator_rows = 2;
+    constexpr std::size_t fixed_location_header_rows =
+        terminal_constants::LOCATION_HEADER_ROWS;
+    constexpr std::size_t preview_separator_rows =
+        terminal_constants::PREVIEW_SEPARATOR_ROWS;
     const std::size_t status_rows =
         state.options_menu_visible ||
         state.status_message.empty()
@@ -123,7 +125,8 @@ TerminalLayout TerminalCanvas::calculate_layout(
             : 0;
     const std::size_t preview_rows =
         preview_enabled
-            ? available_content_rows / 3
+            ? available_content_rows /
+                terminal_constants::PREVIEW_HEIGHT_DIVISOR
             : std::size_t{0};
     const std::size_t menu_rows =
         available_content_rows - preview_rows;

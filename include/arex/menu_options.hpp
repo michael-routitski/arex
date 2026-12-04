@@ -29,7 +29,10 @@ private:
     OptionsState& _state;
     std::size_t& _navigation_selected_index;
     RenderState& _render_state;
-    std::array<OptionItem, 8> _option_items{};
+    std::array<
+        OptionItem,
+        OptionsState::menu_capacity_value
+    > _option_items{};
     std::size_t _selected_index{0};
 };
 

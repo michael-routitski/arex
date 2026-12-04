@@ -1,6 +1,8 @@
 #ifndef AREX_OPTIONS_STATE_HPP
 #define AREX_OPTIONS_STATE_HPP
 
+#include <arex/terminal_constants.hpp>
+
 #include <cstddef>
 #include <cstdint>
 
@@ -18,6 +20,8 @@ enum class OptionIndex : std::uint8_t {
 
 struct OptionsState {
     static constexpr std::size_t count_value = 7;
+    static constexpr std::size_t menu_capacity_value =
+        count_value + 1;
     static constexpr std::uint64_t default_bits = 0x7FU;
 
     std::uint64_t bits{default_bits};
@@ -76,18 +80,7 @@ struct OptionsState {
     }
 
     [[nodiscard]] constexpr std::size_t name_column_start() const noexcept {
-        constexpr std::size_t prefix_and_label_width = 10;
-        std::size_t start = prefix_and_label_width;
-        if (is_enabled(OptionIndex::Attributes)) {
-            start += 12;
-        }
-        if (is_enabled(OptionIndex::Created)) {
-            start += 18;
-        }
-        if (is_enabled(OptionIndex::Modified)) {
-            start += 18;
-        }
-        return start;
+        return terminal_constants::PREFIX_MARKER_WIDTH;
     }
 };
 

@@ -3,6 +3,7 @@
 
 #include <arex/terminal_line_buffer.hpp>
 #include <arex/options_state.hpp>
+#include <arex/terminal_constants.hpp>
 
 #include <array>
 #include <cstddef>
@@ -23,7 +24,10 @@ public:
     ) noexcept;
 
 private:
-    std::array<char, 256> _line_text{};
+    std::array<
+        char,
+        terminal_constants::RENDER_TEXT_BUFFER_CAPACITY
+    > _line_text{};
 };
 
 } // namespace arex

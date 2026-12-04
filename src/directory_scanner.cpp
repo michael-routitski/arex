@@ -27,11 +27,14 @@ std::size_t utf8_character_count(
             static_cast<unsigned char>(text[offset]);
         std::size_t sequence_size = 1;
         if ((first & 0xF8U) == 0xF0U) {
-            sequence_size = 4;
+            sequence_size =
+                terminal_constants::UTF8_FOUR_BYTE_SEQUENCE;
         } else if ((first & 0xF0U) == 0xE0U) {
-            sequence_size = 3;
+            sequence_size =
+                terminal_constants::UTF8_THREE_BYTE_SEQUENCE;
         } else if ((first & 0xE0U) == 0xC0U) {
-            sequence_size = 2;
+            sequence_size =
+                terminal_constants::UTF8_TWO_BYTE_SEQUENCE;
         }
         offset += std::min(sequence_size, text.size() - offset);
         ++characters;
@@ -52,7 +55,9 @@ inline FileType parse_dirent_type(unsigned char d_type) {
 
 // Fallback resolver for filesystems where d_type is DT_UNKNOWN (e.g., some NFS/XFS mounts)
 inline FileType resolve_stat_fallback(const char* base_path, const char* name) {
-    char full_path[4096];
+    char full_path[
+        directory_scanner_fallback_path_capacity
+    ];
     std::snprintf(full_path, sizeof(full_path), "%s/%s", base_path, name);
 
     struct stat statbuf{};
@@ -66,7 +71,10 @@ inline FileType resolve_stat_fallback(const char* base_path, const char* name) {
 
 void format_timestamp(
     std::int64_t seconds,
-    std::array<char, 17>& out
+    std::array<
+        char,
+        terminal_constants::TIMESTAMP_TEXT_CAPACITY
+    >& out
 ) noexcept {
     out.fill('\0');
     if (seconds <= 0) {
@@ -131,38 +139,72 @@ void collect_immediate_metadata(
         type_character = 's';
     }
 
-    item.attributes[0] = type_character;
-    item.attributes[1] =
+    item.attributes[
+        terminal_constants::ATTRIBUTE_TYPE_INDEX
+    ] = type_character;
+    item.attributes[
+        terminal_constants::ATTRIBUTE_OWNER_READ_INDEX
+    ] =
         (stat_buffer.st_mode & S_IRUSR) != 0 ? 'r' : '-';
-    item.attributes[2] =
+    item.attributes[
+        terminal_constants::ATTRIBUTE_OWNER_WRITE_INDEX
+    ] =
         (stat_buffer.st_mode & S_IWUSR) != 0 ? 'w' : '-';
-    item.attributes[3] =
+    item.attributes[
+        terminal_constants::ATTRIBUTE_OWNER_EXEC_INDEX
+    ] =
         (stat_buffer.st_mode & S_IXUSR) != 0 ? 'x' : '-';
-    item.attributes[4] =
+    item.attributes[
+        terminal_constants::ATTRIBUTE_GROUP_READ_INDEX
+    ] =
         (stat_buffer.st_mode & S_IRGRP) != 0 ? 'r' : '-';
-    item.attributes[5] =
+    item.attributes[
+        terminal_constants::ATTRIBUTE_GROUP_WRITE_INDEX
+    ] =
         (stat_buffer.st_mode & S_IWGRP) != 0 ? 'w' : '-';
-    item.attributes[6] =
+    item.attributes[
+        terminal_constants::ATTRIBUTE_GROUP_EXEC_INDEX
+    ] =
         (stat_buffer.st_mode & S_IXGRP) != 0 ? 'x' : '-';
-    item.attributes[7] =
+    item.attributes[
+        terminal_constants::ATTRIBUTE_OTHER_READ_INDEX
+    ] =
         (stat_buffer.st_mode & S_IROTH) != 0 ? 'r' : '-';
-    item.attributes[8] =
+    item.attributes[
+        terminal_constants::ATTRIBUTE_OTHER_WRITE_INDEX
+    ] =
         (stat_buffer.st_mode & S_IWOTH) != 0 ? 'w' : '-';
-    item.attributes[9] =
+    item.attributes[
+        terminal_constants::ATTRIBUTE_OTHER_EXEC_INDEX
+    ] =
         (stat_buffer.st_mode & S_IXOTH) != 0 ? 'x' : '-';
-    item.attributes[10] = '\0';
+    item.attributes[
+        terminal_constants::ATTRIBUTE_TERMINATOR_INDEX
+    ] = '\0';
 
     if ((stat_buffer.st_mode & S_ISUID) != 0) {
-        item.attributes[3] =
-            item.attributes[3] == 'x' ? 's' : 'S';
+        item.attributes[
+            terminal_constants::ATTRIBUTE_OWNER_EXEC_INDEX
+        ] =
+            item.attributes[
+                terminal_constants::ATTRIBUTE_OWNER_EXEC_INDEX
+            ] == 'x' ? 's' : 'S';
     }
     if ((stat_buffer.st_mode & S_ISGID) != 0) {
-        item.attributes[6] =
-            item.attributes[6] == 'x' ? 's' : 'S';
+        item.attributes[
+            terminal_constants::ATTRIBUTE_GROUP_EXEC_INDEX
+        ] =
+            item.attributes[
+                terminal_constants::ATTRIBUTE_GROUP_EXEC_INDEX
+            ] == 'x' ? 's' : 'S';
     }
     if ((stat_buffer.st_mode & S_ISVTX) != 0) {
-        item.attributes[9] =
-            item.attributes[9] == 'x' ? 't' : 'T';
+        item.attributes[
+            terminal_constants::ATTRIBUTE_OTHER_EXEC_INDEX
+        ] =
+            item.attributes[
+                terminal_constants::ATTRIBUTE_OTHER_EXEC_INDEX
+            ] == 'x' ? 't' : 'T';
     }
 
     std::int64_t created_seconds =

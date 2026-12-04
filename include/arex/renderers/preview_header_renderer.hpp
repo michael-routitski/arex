@@ -2,6 +2,7 @@
 #define AREX_RENDERERS_PREVIEW_HEADER_RENDERER_HPP
 
 #include <arex/terminal_line_buffer.hpp>
+#include <arex/terminal_constants.hpp>
 
 #include <cstddef>
 #include <string_view>

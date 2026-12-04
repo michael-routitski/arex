@@ -140,9 +140,9 @@ int main() {
 
     const bool viewport_format_valid =
         clean_frame.find(".gitignore_global") == std::string::npos &&
-        clean_frame.find("[FILE] item-8") != std::string::npos &&
-        clean_frame.find("[FILE] item-12") == std::string::npos &&
-        clean_frame.find("[FILE]  ") == std::string::npos;
+        clean_frame.find("F item-8") != std::string::npos &&
+        clean_frame.find("F item-12") == std::string::npos &&
+        clean_frame.find("F  ") == std::string::npos;
     const bool header_format_valid =
         clean_frame.find("[1] Size") != std::string::npos &&
         clean_frame.find("[1] Size") <
@@ -151,7 +151,7 @@ int main() {
         clean_frame.find("└") <
             clean_frame.find("[Current DIR] /tmp/arex") &&
         clean_frame.find("[Current DIR] /tmp/arex") <
-            clean_frame.find("[FILE] item-8") &&
+            clean_frame.find("F item-8") &&
         clean_frame.find("ATTR") != std::string_view::npos &&
         clean_frame.find("CREATED") != std::string_view::npos &&
         clean_frame.find("UPDATED") != std::string_view::npos &&
@@ -166,13 +166,21 @@ int main() {
         clean_frame.find("┐") != std::string::npos &&
         clean_frame.find("└") != std::string::npos &&
         clean_frame.find("┘") != std::string::npos &&
-        frame.find("\x1b[38;2;160;160;160m") != std::string::npos &&
-        frame.find("\x1b[38;2;96;96;96m") != std::string::npos;
+        frame.find(
+            arex::kernels::terminal_constants::ANSI_MEDIUM_TEXT
+        ) != std::string::npos &&
+        frame.find(
+            arex::kernels::terminal_constants::ANSI_DIMMER_TEXT
+        ) != std::string::npos;
     const bool selection_format_valid =
         frame.find("\x1b[1m") != std::string::npos &&
         frame.find("\x1b[7m") == std::string::npos &&
-        frame.find("\x1b[38;2;0;72;36m") != std::string::npos &&
-        frame.find("\x1b[38;2;0;128;64m") != std::string::npos;
+        frame.find(
+            arex::kernels::terminal_constants::ANSI_GREEN
+        ) != std::string::npos &&
+        frame.find(
+            arex::kernels::terminal_constants::ANSI_BOLD
+        ) != std::string::npos;
     const bool final_frame_row_has_no_newline =
         frame.size() >= 2 &&
         !(frame[frame.size() - 1] == '\n' &&

@@ -136,19 +136,19 @@ int main() {
     assert(table_header_line.segments[0].text.find("ATTR") !=
            std::string_view::npos);
     assert(table_header_line.segments[0].text.find("ATTR") ==
-           std::size_t{10});
+           std::size_t{11});
     assert(table_header_line.segments[0].text.find("CREATED") !=
            std::string_view::npos);
     assert(table_header_line.segments[0].text.find("CREATED") ==
-           std::size_t{22});
+           std::size_t{23});
     assert(table_header_line.segments[0].text.find("UPDATED") !=
            std::string_view::npos);
     assert(table_header_line.segments[0].text.find("UPDATED") ==
-           std::size_t{40});
+           std::size_t{41});
     assert(table_header_line.segments[0].text.find("NAME") !=
            std::string_view::npos);
     assert(table_header_line.segments[0].text.find("NAME") ==
-           std::size_t{58});
+           std::size_t{5});
 
     buffer.reset();
     arex::OptionsState table_options;
@@ -163,13 +163,13 @@ int main() {
         buffer.lines()[1];
     assert(metadata_header.segment_count == 1);
     assert(metadata_header.segments[0].text.find("SIZE") ==
-           std::size_t{76});
+           std::size_t{71});
     assert(metadata_header.segments[0].text.find("DEPTH") ==
-           std::size_t{83});
+           std::size_t{78});
     assert(metadata_header.segments[0].text.find("DIRS") ==
-           std::size_t{92});
+           std::size_t{87});
     assert(metadata_header.segments[0].text.find("FILES") ==
-           std::size_t{99});
+           std::size_t{94});
 
     buffer.reset();
     arex::PreviewRenderer preview;
@@ -257,12 +257,24 @@ int main() {
     assert(terminal_line_width(buffer.lines()[0]) == 80);
     assert(terminal_line_width(buffer.lines()[1]) == 80);
     assert(terminal_line_width(buffer.lines()[2]) == 80);
-    assert(buffer.lines()[0].segments[0].text == "second");
-    assert(buffer.lines()[0].segments[0].style ==
+    assert(buffer.lines()[0].segments[0].repeat_count == 3);
+    assert(buffer.lines()[0].segments[0].background ==
+           arex::kernels::TerminalBackground::DarkGrey);
+    assert(buffer.lines()[0].segments[1].text == "2");
+    assert(buffer.lines()[0].segments[1].background ==
+           arex::kernels::TerminalBackground::DarkGrey);
+    assert(buffer.lines()[0].segments[2].text == ":");
+    assert(buffer.lines()[0].segments[2].background ==
+           arex::kernels::TerminalBackground::DarkGrey);
+    assert(buffer.lines()[0].segments[3].text == " ");
+    assert(buffer.lines()[0].segments[3].background ==
+           arex::kernels::TerminalBackground::Default);
+    assert(buffer.lines()[0].segments[4].text == "second");
+    assert(buffer.lines()[0].segments[4].style ==
            arex::kernels::TerminalStyle::Dimmer);
-    assert(buffer.lines()[1].segments[0].style ==
+    assert(buffer.lines()[1].segments[4].style ==
            arex::kernels::TerminalStyle::Dim);
-    assert(buffer.lines()[2].segments[0].style ==
+    assert(buffer.lines()[2].segments[4].style ==
            arex::kernels::TerminalStyle::Normal);
 
     buffer.reset();
@@ -273,10 +285,25 @@ int main() {
                3,
                0
            ) == 3);
-    assert(buffer.lines()[1].segments[0].style ==
+    assert(buffer.lines()[1].segments[4].style ==
            arex::kernels::TerminalStyle::Dim);
-    assert(buffer.lines()[2].segments[0].style ==
+    assert(buffer.lines()[2].segments[4].style ==
            arex::kernels::TerminalStyle::Dimmer);
+
+    buffer.reset();
+    assert(preview.render_zoom(
+               buffer,
+               std::span<const std::string>(zoom_lines),
+               terminal,
+               1,
+               1233
+           ) == 1);
+    assert(terminal_line_width(buffer.lines()[0]) == 80);
+    assert(buffer.lines()[0].segments[0].text == "1");
+    assert(buffer.lines()[0].segments[1].text == "2");
+    assert(buffer.lines()[0].segments[2].text == "3");
+    assert(buffer.lines()[0].segments[3].text == "4");
+    assert(buffer.lines()[0].segments[4].text == ":");
 
     buffer.reset();
     std::array<arex::MenuItem, 3> menu_items{
@@ -340,11 +367,24 @@ int main() {
     bool saw_depth_column = false;
     bool saw_dirs_column = false;
     bool saw_files_column = false;
+    bool saw_bold_directory_name = false;
+    bool saw_directory_marker = false;
+    bool saw_file_marker = false;
     for (const arex::kernels::TerminalTextSegment& segment :
          buffer.lines()[1].segments) {
+        if (segment.text.find("D ") != std::string::npos) {
+            saw_directory_marker = true;
+        }
+        if (segment.text.find("src") != std::string::npos) {
+            assert(segment.style ==
+                   arex::kernels::TerminalStyle::Bold);
+            assert(segment.foreground ==
+                   arex::kernels::TerminalForeground::Cyan);
+            saw_bold_directory_name = true;
+        }
         if (segment.text.find("1.0 KB") != std::string::npos) {
             assert(segment.style ==
-                   arex::kernels::TerminalStyle::Dim);
+                   arex::kernels::TerminalStyle::Full);
             assert(segment.foreground ==
                    arex::kernels::TerminalForeground::Default);
             assert(segment.text.find("[") == std::string::npos);
@@ -365,6 +405,15 @@ int main() {
     assert(saw_depth_column);
     assert(saw_dirs_column);
     assert(saw_files_column);
+    assert(saw_bold_directory_name);
+    assert(saw_directory_marker);
+    for (const arex::kernels::TerminalTextSegment& segment :
+         buffer.lines()[0].segments) {
+        if (segment.text.find("F ") != std::string::npos) {
+            saw_file_marker = true;
+        }
+    }
+    assert(saw_file_marker);
 
     buffer.reset();
     std::array<arex::MenuItem, 1> long_menu_items{
@@ -444,7 +493,8 @@ int main() {
         waiting_row.append(segment.text);
     }
     assert(waiting_row.find("waiting") != std::string::npos);
-    assert(waiting_row.find("waiting/") != std::string::npos);
+    assert(waiting_row.find("waiting/") == std::string::npos);
+    assert(waiting_row.find("waiting") != std::string::npos);
     assert(waiting_row.find("...") != std::string::npos);
 
     std::string ready_row;
@@ -456,7 +506,8 @@ int main() {
         ready_row.append(segment.text);
     }
     assert(ready_row.find("ready") != std::string::npos);
-    assert(ready_row.find("ready/") != std::string::npos);
+    assert(ready_row.find("ready/") == std::string::npos);
+    assert(ready_row.find("ready") != std::string::npos);
     assert(ready_row.find("1.0 KB") != std::string::npos);
     std::string disabled_row;
     for (const arex::kernels::TerminalTextSegment& segment :
@@ -467,7 +518,108 @@ int main() {
         disabled_row.append(segment.text);
     }
     assert(disabled_row.find("disabled") != std::string::npos);
-    assert(disabled_row.find("disabled/") != std::string::npos);
+    assert(disabled_row.find("disabled/") == std::string::npos);
+    assert(disabled_row.find("disabled") != std::string::npos);
+
+    buffer.reset();
+    std::array<arex::MenuItem, 20> scrolling_metadata_items{};
+    for (std::size_t i = 0;
+         i < scrolling_metadata_items.size();
+         ++i) {
+        scrolling_metadata_items[i].name =
+            "folder-" + std::to_string(i);
+        scrolling_metadata_items[i].kind =
+            arex::ItemKind::Directory;
+        scrolling_metadata_items[i].directory_size_status =
+            arex::DirectorySizeStatus::Ready;
+        scrolling_metadata_items[i].directory_size =
+            1024 + i;
+        scrolling_metadata_items[i].directory_depth_status =
+            arex::DirectorySizeStatus::Ready;
+        scrolling_metadata_items[i].directory_max_depth =
+            static_cast<std::uint32_t>(i);
+        scrolling_metadata_items[i].directory_count_status =
+            arex::DirectorySizeStatus::Ready;
+        scrolling_metadata_items[i].directory_subdirectory_count =
+            static_cast<std::uint32_t>(i + 100);
+        scrolling_metadata_items[i].directory_file_count =
+            static_cast<std::uint32_t>(i + 200);
+    }
+    (void)menu.render(
+        buffer,
+        std::span<const arex::MenuItem>(scrolling_metadata_items),
+        0,
+        20,
+        false,
+        0,
+        120,
+        10,
+        30,
+        38,
+        46,
+        54
+    );
+    for (std::size_t i = 0;
+         i < scrolling_metadata_items.size();
+         ++i) {
+        auto padded_value =
+            [](std::size_t value) {
+                const std::string text =
+                    std::to_string(value);
+                std::string padded(8, ' ');
+                padded.replace(
+                    8 - text.size(),
+                    text.size(),
+                    text
+                );
+                return padded;
+            };
+        const std::string depth_value =
+            padded_value(i);
+        const std::string dirs_value =
+            padded_value(i + 100);
+        const std::string files_value =
+            padded_value(i + 200);
+
+        bool saw_depth = false;
+        bool saw_dirs = false;
+        bool saw_files = false;
+        bool saw_name_style = false;
+        for (const arex::kernels::TerminalTextSegment& segment :
+             buffer.lines()[i].segments) {
+            if (segment.text.find(
+                    scrolling_metadata_items[i].name
+                ) != std::string::npos) {
+                assert(segment.style ==
+                       (i == 0
+                            ? arex::kernels::TerminalStyle::Bold
+                            : arex::kernels::TerminalStyle::MediumBold));
+                assert(segment.foreground ==
+                       arex::kernels::TerminalForeground::Cyan);
+                saw_name_style = true;
+            }
+            if (segment.text.find(depth_value) !=
+                std::string::npos) {
+                assert(segment.style ==
+                       (i == 0
+                            ? arex::kernels::TerminalStyle::Full
+                            : arex::kernels::TerminalStyle::Medium));
+                saw_depth = true;
+            }
+            if (segment.text.find(dirs_value) !=
+                std::string::npos) {
+                saw_dirs = true;
+            }
+            if (segment.text.find(files_value) !=
+                std::string::npos) {
+                saw_files = true;
+            }
+        }
+        assert(saw_depth);
+        assert(saw_dirs);
+        assert(saw_files);
+        assert(saw_name_style);
+    }
 
     buffer.reset();
     std::array<arex::MenuItem, 2> immediate_metadata_items{
@@ -507,6 +659,9 @@ int main() {
         '2', '0', '2', '6', '-', '1', '1', '-', '2', '9', ' ',
         '0', '9', ':', '1', '0', '\0'
     };
+    immediate_metadata_items[1].attributes_visible = true;
+    immediate_metadata_items[1].created_visible = true;
+    immediate_metadata_items[1].modified_visible = true;
     (void)menu.render(
         buffer,
         std::span<const arex::MenuItem>(
@@ -533,14 +688,23 @@ int main() {
            std::string::npos);
     assert(first_row.find("document.txt") !=
            std::string::npos);
+    assert(first_row.find("document.txt") <
+           first_row.find("-rw-r--r--"));
     assert(terminal_line_width(buffer.lines()[0]) <= 120);
 
-    bool saw_dim_attributes = false;
-    bool saw_dim_created = false;
-    bool saw_dim_modified = false;
-    bool saw_dim_variable_metadata = false;
+    bool saw_full_attributes = false;
+    bool saw_full_created = false;
+    bool saw_full_modified = false;
+    bool saw_full_variable_metadata = false;
+    bool saw_bold_file_name = false;
     for (const arex::kernels::TerminalTextSegment& segment :
          buffer.lines()[0].segments) {
+        if (segment.text.find("document.txt") !=
+            std::string::npos) {
+            assert(segment.style ==
+                   arex::kernels::TerminalStyle::Bold);
+            saw_bold_file_name = true;
+        }
         if (segment.text.find("-rw-r--r--") != std::string::npos ||
             segment.text.find("2026-11-30 15:00") !=
                 std::string::npos ||
@@ -548,33 +712,62 @@ int main() {
                 std::string::npos ||
             segment.text.find("1.0 KB") != std::string::npos) {
             assert(segment.style ==
-                   arex::kernels::TerminalStyle::Dim);
+                   arex::kernels::TerminalStyle::Full);
             assert(segment.foreground ==
                    arex::kernels::TerminalForeground::Default);
         }
         if (segment.text.find("-rw-r--r--") !=
             std::string::npos) {
-            saw_dim_attributes = true;
+            saw_full_attributes = true;
         }
         if (segment.text.find("2026-11-30 15:00") !=
             std::string::npos) {
-            saw_dim_created = true;
+            saw_full_created = true;
         }
         if (segment.text.find("2026-11-30 15:10") !=
             std::string::npos) {
-            saw_dim_modified = true;
+            saw_full_modified = true;
         }
         if (segment.text.find("1.0 KB") !=
             std::string::npos) {
             assert(segment.text.find("[") == std::string::npos);
             assert(segment.text.find("]") == std::string::npos);
-            saw_dim_variable_metadata = true;
+            saw_full_variable_metadata = true;
         }
     }
-    assert(saw_dim_attributes);
-    assert(saw_dim_created);
-    assert(saw_dim_modified);
-    assert(saw_dim_variable_metadata);
+    assert(saw_full_attributes);
+    assert(saw_full_created);
+    assert(saw_full_modified);
+    assert(saw_full_variable_metadata);
+    assert(saw_bold_file_name);
+
+    bool saw_medium_directory_attributes = false;
+    bool saw_medium_directory_created = false;
+    bool saw_medium_directory_modified = false;
+    for (const arex::kernels::TerminalTextSegment& segment :
+         buffer.lines()[1].segments) {
+        if (segment.text.find("drwxr-xr-x") !=
+            std::string::npos) {
+            assert(segment.style ==
+                   arex::kernels::TerminalStyle::Medium);
+            saw_medium_directory_attributes = true;
+        }
+        if (segment.text.find("2026-11-29 09:00") !=
+            std::string::npos) {
+            assert(segment.style ==
+                   arex::kernels::TerminalStyle::Medium);
+            saw_medium_directory_created = true;
+        }
+        if (segment.text.find("2026-11-29 09:10") !=
+            std::string::npos) {
+            assert(segment.style ==
+                   arex::kernels::TerminalStyle::Medium);
+            saw_medium_directory_modified = true;
+        }
+    }
+    assert(saw_medium_directory_attributes);
+    assert(saw_medium_directory_created);
+    assert(saw_medium_directory_modified);
 
     buffer.reset();
     std::array<arex::MenuItem, 1> command_action{

@@ -8,6 +8,10 @@
 
 namespace arex {
 
+inline constexpr std::size_t file_previewer_default_max_lines = 16;
+inline constexpr std::size_t file_previewer_default_max_bytes = 16384;
+inline constexpr std::size_t file_previewer_binary_sample_size = 512;
+
 struct PreviewResult {
     std::vector<std::string_view> lines;
     bool is_binary{false};
@@ -18,7 +22,12 @@ struct PreviewResult {
 
 class FilePreviewer {
 public:
-    explicit FilePreviewer(std::size_t max_lines = 16, std::size_t max_bytes = 16384);
+    explicit FilePreviewer(
+        std::size_t max_lines =
+            file_previewer_default_max_lines,
+        std::size_t max_bytes =
+            file_previewer_default_max_bytes
+    );
     ~FilePreviewer() = default;
 
     FilePreviewer(const FilePreviewer&) = delete;
@@ -40,8 +49,12 @@ public:
     );
 
 private:
-    std::size_t _max_lines{16};
-    std::size_t _max_bytes{16384};
+    std::size_t _max_lines{
+        file_previewer_default_max_lines
+    };
+    std::size_t _max_bytes{
+        file_previewer_default_max_bytes
+    };
 };
 
 } // namespace arex

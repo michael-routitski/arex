@@ -10,11 +10,15 @@ namespace arex {
 namespace {
 
 void write_right_aligned_header(
-    std::array<char, 256>& table,
+    std::array<
+        char,
+        terminal_constants::RENDER_TEXT_BUFFER_CAPACITY
+    >& table,
     std::size_t column_start,
     std::string_view label
 ) noexcept {
-    constexpr std::size_t column_width = 8;
+    constexpr std::size_t column_width =
+        terminal_constants::TABLE_COLUMN_WIDTH;
     if (column_start >= table.size()) {
         return;
     }
@@ -76,9 +80,31 @@ std::size_t LocationHeaderRenderer::render(
 ) noexcept {
     const std::size_t name_column_start =
         state.name_column_start();
-    constexpr std::size_t column_width = 8;
+    constexpr std::size_t column_width =
+        terminal_constants::TABLE_COLUMN_WIDTH;
+    std::size_t fixed_width = 0;
+    if (state.is_enabled(OptionIndex::Attributes)) {
+        fixed_width +=
+            terminal_constants::ATTRIBUTE_COLUMN_SPACING;
+    }
+    if (state.is_enabled(OptionIndex::Created)) {
+        fixed_width +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    if (state.is_enabled(OptionIndex::Modified)) {
+        fixed_width +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    const std::size_t name_width =
+        longest_name >
+            terminal_constants::MINIMUM_NAME_WIDTH
+            ? longest_name
+            : terminal_constants::MINIMUM_NAME_WIDTH;
     const std::size_t size_column_start =
-        name_column_start + longest_name + 2;
+        name_column_start +
+        name_width +
+        terminal_constants::NAME_METADATA_GAP +
+        fixed_width;
     const std::size_t depth_column_start =
         size_column_start + column_width;
     const std::size_t dirs_column_start =
@@ -165,65 +191,93 @@ std::size_t LocationHeaderRenderer::render(
     }
 
     std::size_t table_size = 0;
-    constexpr std::size_t menu_offset = 10;
-    if (menu_offset <= terminal_cols &&
-        table_size + menu_offset <= _table_text.size()) {
-        std::fill(
-            _table_text.begin(),
-            _table_text.begin() +
-                static_cast<std::ptrdiff_t>(menu_offset),
-            ' '
+    if (name_column_start < terminal_cols &&
+        name_column_start +
+                terminal_constants::NAME_HEADER_WIDTH <=
+            _table_text.size()) {
+        std::memcpy(
+            _table_text.data() + name_column_start,
+            "NAME",
+            terminal_constants::NAME_HEADER_WIDTH
         );
-        table_size = menu_offset;
+        table_size =
+            std::max(
+                table_size,
+                name_column_start +
+                    terminal_constants::NAME_HEADER_WIDTH
+            );
     }
 
+    std::size_t fixed_width = 0;
+    if (state.is_enabled(OptionIndex::Attributes)) {
+        fixed_width +=
+            terminal_constants::ATTRIBUTE_COLUMN_SPACING;
+    }
+    if (state.is_enabled(OptionIndex::Created)) {
+        fixed_width +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    if (state.is_enabled(OptionIndex::Modified)) {
+        fixed_width +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    const std::size_t fixed_start =
+        fixed_width <= size_column_start
+            ? size_column_start - fixed_width
+            : name_column_start;
+    std::size_t fixed_column = fixed_start;
+
     if (state.is_enabled(OptionIndex::Attributes) &&
-        table_size < terminal_cols &&
-        table_size + 4 <= _table_text.size()) {
+        fixed_column < terminal_cols &&
+        fixed_column +
+                terminal_constants::ATTR_HEADER_WIDTH <=
+            _table_text.size()) {
         std::memcpy(
-            _table_text.data() + table_size,
+            _table_text.data() + fixed_column,
             "ATTR",
-            4
+            terminal_constants::ATTR_HEADER_WIDTH
         );
-        table_size += 12;
+        fixed_column +=
+            terminal_constants::ATTRIBUTE_COLUMN_SPACING;
+        table_size =
+            std::max(table_size, fixed_column);
     }
 
     if (state.is_enabled(OptionIndex::Created) &&
-        table_size < terminal_cols &&
-        table_size + 7 <= _table_text.size()) {
+        fixed_column < terminal_cols &&
+        fixed_column +
+                terminal_constants::CREATED_HEADER_WIDTH <=
+            _table_text.size()) {
         std::memcpy(
-            _table_text.data() + table_size,
+            _table_text.data() + fixed_column,
             "CREATED",
-            7
+            terminal_constants::CREATED_HEADER_WIDTH
         );
-        table_size += 18;
+        fixed_column +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+        table_size =
+            std::max(table_size, fixed_column);
     }
 
     if (state.is_enabled(OptionIndex::Modified) &&
-        table_size < terminal_cols &&
-        table_size + 7 <= _table_text.size()) {
+        fixed_column < terminal_cols &&
+        fixed_column +
+                terminal_constants::UPDATED_HEADER_WIDTH <=
+            _table_text.size()) {
         std::memcpy(
-            _table_text.data() + table_size,
+            _table_text.data() + fixed_column,
             "UPDATED",
-            7
+            terminal_constants::UPDATED_HEADER_WIDTH
         );
-        table_size += 18;
+        fixed_column +=
+            terminal_constants::TIMESTAMP_COLUMN_SPACING;
+        table_size =
+            std::max(table_size, fixed_column);
     }
 
-    if (table_size < terminal_cols &&
-        table_size + 4 <= _table_text.size()) {
-        if (name_column_start > table_size &&
-            name_column_start <= terminal_cols &&
-            name_column_start + 4 <= _table_text.size()) {
-            table_size = name_column_start;
-        }
-        std::memcpy(
-            _table_text.data() + table_size,
-            "NAME",
-            4
-        );
-        table_size += 4;
-        constexpr std::size_t column_width = 8;
+    if (table_size < terminal_cols) {
+        constexpr std::size_t column_width =
+            terminal_constants::TABLE_COLUMN_WIDTH;
 
         if (state.is_enabled(OptionIndex::Size)) {
             write_right_aligned_header(
@@ -282,7 +336,9 @@ std::size_t LocationHeaderRenderer::render(
         .selected = false,
         .background = kernels::TerminalBackground::DarkGrey
     };
-    return buffer.append(table_line) ? 2 : 1;
+    return buffer.append(table_line)
+        ? terminal_constants::LOCATION_HEADER_ROWS
+        : 1;
 }
 
 } // namespace arex

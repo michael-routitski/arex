@@ -43,13 +43,22 @@ std::size_t utf8_sequence_size(
         return 1;
     }
     if ((first & 0xE0U) == 0xC0U) {
-        return std::min<std::size_t>(2, text.size() - offset);
+        return std::min<std::size_t>(
+            terminal_constants::UTF8_TWO_BYTE_SEQUENCE,
+            text.size() - offset
+        );
     }
     if ((first & 0xF0U) == 0xE0U) {
-        return std::min<std::size_t>(3, text.size() - offset);
+        return std::min<std::size_t>(
+            terminal_constants::UTF8_THREE_BYTE_SEQUENCE,
+            text.size() - offset
+        );
     }
     if ((first & 0xF8U) == 0xF0U) {
-        return std::min<std::size_t>(4, text.size() - offset);
+        return std::min<std::size_t>(
+            terminal_constants::UTF8_FOUR_BYTE_SEQUENCE,
+            text.size() - offset
+        );
     }
     return 1;
 }
@@ -156,7 +165,8 @@ void append_middle_truncated(
         append_segment(line, text, style, foreground);
         return;
     }
-    if (maximum_width < 3) {
+    if (maximum_width <
+        terminal_constants::MIDDLE_TRUNCATION_ELLIPSIS_WIDTH) {
         append_segment(
             line,
             maximum_width == 1
@@ -168,9 +178,14 @@ void append_middle_truncated(
         return;
     }
 
-    std::size_t left_width = (maximum_width - 3) / 2;
+    std::size_t left_width =
+        (maximum_width -
+         terminal_constants::MIDDLE_TRUNCATION_ELLIPSIS_WIDTH) /
+        terminal_constants::MIDDLE_TRUNCATION_SIDE_COUNT;
     std::size_t right_width =
-        maximum_width - 3 - left_width;
+        maximum_width -
+        terminal_constants::MIDDLE_TRUNCATION_ELLIPSIS_WIDTH -
+        left_width;
     while (left_width > 0 &&
            left_width < text.size() &&
            (static_cast<unsigned char>(text[left_width]) & 0xC0U)
@@ -203,7 +218,9 @@ void append_middle_truncated(
 
 void append_metadata_spaces(
     kernels::TerminalLine& line,
-    std::size_t count
+    std::size_t count,
+    kernels::TerminalStyle style =
+        kernels::TerminalStyle::Medium
 ) noexcept {
     if (count == 0 ||
         line.segment_count >= line.segments.size()) {
@@ -212,7 +229,7 @@ void append_metadata_spaces(
     line.segments[line.segment_count++] =
         kernels::TerminalTextSegment{
             .text = " ",
-            .style = kernels::TerminalStyle::Dim,
+            .style = style,
             .foreground =
                 kernels::TerminalForeground::Default,
             .repeat_count = count
@@ -221,15 +238,21 @@ void append_metadata_spaces(
 
 void append_metadata_column(
     kernels::TerminalLine& line,
-    std::string_view text
+    std::string_view text,
+    kernels::TerminalStyle style =
+        kernels::TerminalStyle::Medium
 ) noexcept {
     if (line.segment_count >= line.segments.size()) {
         return;
     }
-    constexpr std::size_t column_width = 8;
+    constexpr std::size_t column_width =
+        terminal_constants::TABLE_COLUMN_WIDTH;
+    constexpr std::size_t metadata_slot_count =
+        TerminalLineBuffer::capacity_value *
+        terminal_constants::VARIABLE_METADATA_COLUMN_COUNT;
     thread_local std::array<
         std::array<char, column_width>,
-        64
+        metadata_slot_count
     > metadata_slots{};
     thread_local std::size_t metadata_slot{0};
     std::array<char, column_width>& column =
@@ -253,7 +276,7 @@ void append_metadata_column(
                 column.data(),
                 column.size()
             ),
-            .style = kernels::TerminalStyle::Dim,
+            .style = style,
             .foreground =
                 kernels::TerminalForeground::Default
         };
@@ -261,14 +284,18 @@ void append_metadata_column(
 
 void append_metadata_column_uint(
     kernels::TerminalLine& line,
-    std::uint32_t value
+    std::uint32_t value,
+    kernels::TerminalStyle style =
+        kernels::TerminalStyle::Medium
 ) noexcept {
-    char digits[16]{};
+    char digits[
+        terminal_constants::METADATA_DIGITS_CAPACITY
+    ]{};
     char* digits_end = digits + sizeof(digits);
     const std::to_chars_result result =
         std::to_chars(digits, digits_end, value);
     if (result.ec != std::errc{}) {
-        append_metadata_column(line, "");
+        append_metadata_column(line, "", style);
         return;
     }
     append_metadata_column(
@@ -276,15 +303,17 @@ void append_metadata_column_uint(
         std::string_view(
             digits,
             static_cast<std::size_t>(result.ptr - digits)
-        )
+        ),
+        style
     );
 }
 
 [[nodiscard]] bool append_variable_metadata(
     kernels::TerminalLine& line,
     const MenuItem& item,
-    std::size_t name_column_start,
-    std::size_t size_column_start,
+    kernels::TerminalStyle metadata_style,
+    std::size_t,
+    std::size_t,
     std::size_t,
     std::size_t,
     std::size_t
@@ -305,18 +334,6 @@ void append_metadata_column_uint(
         return false;
     }
 
-    const std::size_t name_width =
-        item.name_width +
-        (item.kind == ItemKind::Directory ? 1 : 0);
-    const std::size_t name_end =
-        name_column_start + name_width;
-    if (name_end < size_column_start) {
-        append_metadata_spaces(
-            line,
-            size_column_start - name_end
-        );
-    }
-
     if (item.kind == ItemKind::File &&
         item.file_size_visible) {
         const FormattedSize size =
@@ -326,14 +343,19 @@ void append_metadata_column_uint(
             std::string_view(
                 size.text.data(),
                 size.length
-            )
+            ),
+            metadata_style
         );
     } else if (item.kind == ItemKind::Directory &&
                item.directory_size_status !=
                    DirectorySizeStatus::None) {
         if (item.directory_size_status ==
             DirectorySizeStatus::Waiting) {
-            append_metadata_column(line, "...");
+            append_metadata_column(
+                line,
+                "...",
+                metadata_style
+            );
         } else {
             const FormattedSize size =
                 format_size_fixed(item.directory_size);
@@ -342,145 +364,278 @@ void append_metadata_column_uint(
                 std::string_view(
                     size.text.data(),
                     size.length
-                )
+                ),
+                metadata_style
             );
         }
     } else {
-        append_metadata_column(line, "");
+        append_metadata_column(
+            line,
+            "",
+            metadata_style
+        );
     }
 
     if (item.kind == ItemKind::Directory &&
         item.directory_depth_status ==
             DirectorySizeStatus::Waiting) {
-        append_metadata_column(line, "...");
+        append_metadata_column(
+            line,
+            "...",
+            metadata_style
+        );
     } else if (item.kind == ItemKind::Directory &&
                item.directory_depth_status ==
                    DirectorySizeStatus::Ready) {
         append_metadata_column_uint(
             line,
-            item.directory_max_depth
+            item.directory_max_depth,
+            metadata_style
         );
     } else {
-        append_metadata_column(line, "");
+        append_metadata_column(
+            line,
+            "",
+            metadata_style
+        );
     }
 
     if (item.kind == ItemKind::Directory &&
         item.directory_count_status ==
             DirectorySizeStatus::Waiting) {
-        append_metadata_column(line, "...");
+        append_metadata_column(
+            line,
+            "...",
+            metadata_style
+        );
     } else if (item.kind == ItemKind::Directory &&
                item.directory_count_status ==
                    DirectorySizeStatus::Ready) {
         append_metadata_column_uint(
             line,
-            item.directory_subdirectory_count
+            item.directory_subdirectory_count,
+            metadata_style
         );
     } else {
-        append_metadata_column(line, "");
+        append_metadata_column(
+            line,
+            "",
+            metadata_style
+        );
     }
 
     if (item.kind == ItemKind::Directory &&
         item.directory_count_status ==
             DirectorySizeStatus::Waiting) {
-        append_metadata_column(line, "...");
+        append_metadata_column(
+            line,
+            "...",
+            metadata_style
+        );
     } else if (item.kind == ItemKind::Directory &&
                item.directory_count_status ==
                    DirectorySizeStatus::Ready) {
         append_metadata_column_uint(
             line,
-            item.directory_file_count
+            item.directory_file_count,
+            metadata_style
         );
     } else {
-        append_metadata_column(line, "");
+        append_metadata_column(
+            line,
+            "",
+            metadata_style
+        );
     }
 
     return true;
 }
 
-void append_immediate_metadata(
-    kernels::TerminalLine& line,
+[[nodiscard]] std::size_t fixed_metadata_width(
     const MenuItem& item
 ) noexcept {
+    std::size_t width = 0;
+    if (item.attributes_visible) {
+        width += terminal_constants::ATTRIBUTE_COLUMN_SPACING;
+    }
+    if (item.created_visible) {
+        width += terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    if (item.modified_visible) {
+        width += terminal_constants::TIMESTAMP_COLUMN_SPACING;
+    }
+    return width;
+}
+
+void append_fixed_metadata(
+    kernels::TerminalLine& line,
+    const MenuItem& item,
+    std::size_t name_column_start,
+    std::size_t size_column_start,
+    kernels::TerminalStyle metadata_style
+) noexcept {
+    const std::size_t name_width =
+        item.name_width;
+    const std::size_t fixed_width =
+        fixed_metadata_width(item);
+    const std::size_t fixed_start =
+        fixed_width <= size_column_start
+            ? size_column_start - fixed_width
+            : name_column_start;
+    const std::size_t name_end =
+        name_column_start + name_width;
+    if (name_end < fixed_start) {
+        append_metadata_spaces(
+            line,
+            fixed_start - name_end,
+            metadata_style
+        );
+    }
+
     if (item.attributes_visible) {
         if (item.attributes[0] == '\0') {
-            append_segment(
+            append_metadata_spaces(
                 line,
-                "          ",
-                kernels::TerminalStyle::Dim,
-                kernels::TerminalForeground::Default
+                terminal_constants::ATTRIBUTE_COLUMN_WIDTH,
+                metadata_style
             );
         } else {
-        append_segment(
-            line,
-            std::string_view(
-                item.attributes.data(),
-                10
-            ),
-            kernels::TerminalStyle::Dim,
-            kernels::TerminalForeground::Default
-        );
+            append_segment(
+                line,
+                std::string_view(
+                    item.attributes.data(),
+                    terminal_constants::ATTRIBUTE_COLUMN_WIDTH
+                ),
+                metadata_style,
+                kernels::TerminalForeground::Default
+            );
         }
-        append_segment(
+        append_metadata_spaces(
             line,
-            "  ",
-            kernels::TerminalStyle::Dim,
-            kernels::TerminalForeground::Default
+            terminal_constants::FIXED_COLUMN_GAP,
+            metadata_style
         );
     }
 
     if (item.created_visible) {
         if (item.created_text[0] == '\0') {
-            append_segment(
+            append_metadata_spaces(
                 line,
-                "                ",
-                kernels::TerminalStyle::Dim,
-                kernels::TerminalForeground::Default
+                terminal_constants::TIMESTAMP_COLUMN_WIDTH,
+                metadata_style
             );
         } else {
-        append_segment(
-            line,
-            std::string_view(
-                item.created_text.data(),
-                16
-            ),
-            kernels::TerminalStyle::Dim,
-            kernels::TerminalForeground::Default
-        );
+            append_segment(
+                line,
+                std::string_view(
+                    item.created_text.data(),
+                    terminal_constants::TIMESTAMP_COLUMN_WIDTH
+                ),
+                metadata_style,
+                kernels::TerminalForeground::Default
+            );
         }
-        append_segment(
+        append_metadata_spaces(
             line,
-            "  ",
-            kernels::TerminalStyle::Dim,
-            kernels::TerminalForeground::Default
+            terminal_constants::FIXED_COLUMN_GAP,
+            metadata_style
         );
     }
 
     if (item.modified_visible) {
         if (item.modified_text[0] == '\0') {
-            append_segment(
+            append_metadata_spaces(
                 line,
-                "                ",
-                kernels::TerminalStyle::Dim,
-                kernels::TerminalForeground::Default
+                terminal_constants::TIMESTAMP_COLUMN_WIDTH,
+                metadata_style
             );
         } else {
-        append_segment(
-            line,
-            std::string_view(
-                item.modified_text.data(),
-                16
-            ),
-            kernels::TerminalStyle::Dim,
-            kernels::TerminalForeground::Default
-        );
+            append_segment(
+                line,
+                std::string_view(
+                    item.modified_text.data(),
+                    terminal_constants::TIMESTAMP_COLUMN_WIDTH
+                ),
+                metadata_style,
+                kernels::TerminalForeground::Default
+            );
         }
-        append_segment(
+        append_metadata_spaces(
             line,
-            "  ",
-            kernels::TerminalStyle::Dim,
-            kernels::TerminalForeground::Default
+            terminal_constants::FIXED_COLUMN_GAP,
+            metadata_style
         );
     }
+
+}
+
+struct MenuRowStyles {
+    kernels::TerminalStyle directory_marker;
+    kernels::TerminalStyle directory_name;
+    kernels::TerminalStyle file_marker;
+    kernels::TerminalStyle file_name;
+    kernels::TerminalStyle metadata;
+};
+
+inline constexpr kernels::TerminalStyle
+    DEFAULT_MENU_METADATA_STYLE =
+        kernels::TerminalStyle::Medium;
+inline constexpr kernels::TerminalStyle
+    SELECTED_MENU_METADATA_STYLE =
+        kernels::TerminalStyle::Full;
+
+inline constexpr MenuRowStyles DEFAULT_MENU_ROW_STYLES{
+    .directory_marker = kernels::TerminalStyle::MediumBold,
+    .directory_name = kernels::TerminalStyle::MediumBold,
+    .file_marker = kernels::TerminalStyle::Normal,
+    .file_name = kernels::TerminalStyle::Normal,
+    .metadata = DEFAULT_MENU_METADATA_STYLE
+};
+
+inline constexpr MenuRowStyles SELECTED_MENU_ROW_STYLES{
+    .directory_marker = kernels::TerminalStyle::Bold,
+    .directory_name = kernels::TerminalStyle::Bold,
+    .file_marker = kernels::TerminalStyle::Bold,
+    .file_name = kernels::TerminalStyle::Bold,
+    .metadata = SELECTED_MENU_METADATA_STYLE
+};
+
+inline constexpr MenuRowStyles DIM_MENU_ROW_STYLES{
+    .directory_marker = kernels::TerminalStyle::DimBold,
+    .directory_name = kernels::TerminalStyle::DimBold,
+    .file_marker = kernels::TerminalStyle::Dim,
+    .file_name = kernels::TerminalStyle::Dim,
+    .metadata = kernels::TerminalStyle::Dim
+};
+
+inline constexpr MenuRowStyles DIMMER_MENU_ROW_STYLES{
+    .directory_marker = kernels::TerminalStyle::DimmerBold,
+    .directory_name = kernels::TerminalStyle::DimmerBold,
+    .file_marker = kernels::TerminalStyle::Dimmer,
+    .file_name = kernels::TerminalStyle::Dimmer,
+    .metadata = kernels::TerminalStyle::Dimmer
+};
+
+[[nodiscard]] MenuRowStyles menu_row_styles(
+    kernels::TerminalStyle row_style
+) noexcept {
+    switch (row_style) {
+        case kernels::TerminalStyle::Bold:
+            return SELECTED_MENU_ROW_STYLES;
+        case kernels::TerminalStyle::Dim:
+            return DIM_MENU_ROW_STYLES;
+        case kernels::TerminalStyle::Dimmer:
+            return DIMMER_MENU_ROW_STYLES;
+        case kernels::TerminalStyle::Full:
+            return SELECTED_MENU_ROW_STYLES;
+        case kernels::TerminalStyle::Medium:
+        case kernels::TerminalStyle::MediumBold:
+        case kernels::TerminalStyle::Normal:
+        case kernels::TerminalStyle::DimBold:
+        case kernels::TerminalStyle::DimmerBold:
+            break;
+    }
+    return DEFAULT_MENU_ROW_STYLES;
 }
 
 kernels::TerminalStyle menu_style(
@@ -503,7 +658,10 @@ kernels::TerminalStyle menu_style(
     if (overflow && end < total && index + 1 == end) {
         return kernels::TerminalStyle::Dimmer;
     }
-    if (overflow && end < total && index + 2 == end) {
+    if (overflow && end < total &&
+        index +
+            terminal_constants::MENU_DIMMED_BOUNDARY_ROWS ==
+            end) {
         return kernels::TerminalStyle::Dim;
     }
     return kernels::TerminalStyle::Normal;
@@ -542,25 +700,28 @@ MenuRenderResult MenuRenderer::render(
     std::size_t terminal_cols,
     std::size_t longest_name
 ) noexcept {
-    std::size_t name_column_start = 10;
+    std::size_t name_column_start =
+        terminal_constants::PREFIX_MARKER_WIDTH;
+    std::size_t fixed_width = 0;
     for (const MenuItem& item : menu_items) {
         if (item.kind == ItemKind::Action) {
             continue;
         }
-        if (item.attributes_visible) {
-            name_column_start += 12;
-        }
-        if (item.created_visible) {
-            name_column_start += 18;
-        }
-        if (item.modified_visible) {
-            name_column_start += 18;
-        }
+        fixed_width = fixed_metadata_width(item);
         break;
     }
-    constexpr std::size_t column_width = 8;
+    constexpr std::size_t column_width =
+        terminal_constants::TABLE_COLUMN_WIDTH;
+    const std::size_t name_width =
+        longest_name >
+            terminal_constants::MINIMUM_NAME_WIDTH
+            ? longest_name
+            : terminal_constants::MINIMUM_NAME_WIDTH;
     const std::size_t size_column_start =
-        name_column_start + longest_name + 2;
+        name_column_start +
+        name_width +
+        terminal_constants::NAME_METADATA_GAP +
+        fixed_width;
     const std::size_t depth_column_start =
         size_column_start + column_width;
     const std::size_t dirs_column_start =
@@ -609,8 +770,10 @@ MenuRenderResult MenuRenderer::render(
     std::size_t end = total;
     const bool overflow = total > menu_height;
     if (overflow) {
-        constexpr std::size_t edge_distance = 3;
-        constexpr std::size_t dimmed_boundary_rows = 2;
+        constexpr std::size_t edge_distance =
+            terminal_constants::MENU_EDGE_DISTANCE;
+        constexpr std::size_t dimmed_boundary_rows =
+            terminal_constants::MENU_DIMMED_BOUNDARY_ROWS;
         const std::size_t maximum_start = total - menu_height;
         if (start_override) {
             start = std::min(requested_start, maximum_start);
@@ -656,6 +819,8 @@ MenuRenderResult MenuRenderer::render(
                 selected ? i : total,
                 overflow
             );
+        const MenuRowStyles row_styles =
+            menu_row_styles(style);
 
         kernels::TerminalForeground foreground =
             kernels::TerminalForeground::Default;
@@ -706,24 +871,26 @@ MenuRenderResult MenuRenderer::render(
                 append_segment(
                     line,
                     terminal_constants::DIRNAME_LABEL,
-                    style,
+                    row_styles.directory_marker,
                     foreground
-                );
-                append_segment(line, " ", style, foreground);
-                append_immediate_metadata(
-                    line,
-                    item
                 );
                 append_segment(
                     line,
                     item.name,
-                    style,
+                    row_styles.directory_name,
                     foreground
                 );
-                append_segment(line, "/", style, foreground);
+                append_fixed_metadata(
+                    line,
+                    item,
+                    name_column_start,
+                    size_column_start,
+                    row_styles.metadata
+                );
                 (void)append_variable_metadata(
                     line,
                     item,
+                    row_styles.metadata,
                     name_column_start,
                     size_column_start,
                     0,
@@ -738,22 +905,26 @@ MenuRenderResult MenuRenderer::render(
                 append_segment(
                     line,
                     terminal_constants::FILENAME_LABEL,
-                    style,
+                    row_styles.file_marker,
                     foreground
-                );
-                append_immediate_metadata(
-                    line,
-                    item
                 );
                 append_segment(
                     line,
                     item.name,
-                    style,
+                    row_styles.file_name,
                     foreground
+                );
+                append_fixed_metadata(
+                    line,
+                    item,
+                    name_column_start,
+                    size_column_start,
+                    row_styles.metadata
                 );
                 (void)append_variable_metadata(
                     line,
                     item,
+                    row_styles.metadata,
                     name_column_start,
                     size_column_start,
                     0,

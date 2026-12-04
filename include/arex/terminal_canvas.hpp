@@ -56,9 +56,12 @@ struct MenuItem {
     };
     std::uint32_t directory_subdirectory_count{0};
     std::uint32_t directory_file_count{0};
-    std::array<char, 11> attributes{};
-    std::array<char, 17> created_text{};
-    std::array<char, 17> modified_text{};
+    std::array<char, terminal_constants::ATTRIBUTE_TEXT_CAPACITY>
+        attributes{};
+    std::array<char, terminal_constants::TIMESTAMP_TEXT_CAPACITY>
+        created_text{};
+    std::array<char, terminal_constants::TIMESTAMP_TEXT_CAPACITY>
+        modified_text{};
     bool attributes_visible{false};
     bool created_visible{false};
     bool modified_visible{false};
@@ -88,14 +91,55 @@ struct RenderState {
     std::string current_path;
     std::string status_message;
     std::size_t longest_name{0};
-    std::size_t name_column_start{58};
-    std::size_t size_column_start{60};
-    std::size_t depth_column_start{68};
-    std::size_t dirs_column_start{76};
-    std::size_t files_column_start{84};
+    std::size_t name_column_start{
+        terminal_constants::PREFIX_MARKER_WIDTH
+    };
+    std::size_t size_column_start{
+        terminal_constants::PREFIX_MARKER_WIDTH +
+        terminal_constants::MINIMUM_NAME_WIDTH +
+        terminal_constants::NAME_METADATA_GAP +
+        terminal_constants::ATTRIBUTE_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING
+    };
+    std::size_t depth_column_start{
+        terminal_constants::PREFIX_MARKER_WIDTH +
+        terminal_constants::MINIMUM_NAME_WIDTH +
+        terminal_constants::NAME_METADATA_GAP +
+        terminal_constants::ATTRIBUTE_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING +
+        terminal_constants::TABLE_COLUMN_WIDTH
+    };
+    std::size_t dirs_column_start{
+        terminal_constants::PREFIX_MARKER_WIDTH +
+        terminal_constants::MINIMUM_NAME_WIDTH +
+        terminal_constants::NAME_METADATA_GAP +
+        terminal_constants::ATTRIBUTE_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING +
+        terminal_constants::TABLE_COLUMN_WIDTH +
+        terminal_constants::TABLE_COLUMN_WIDTH
+    };
+    std::size_t files_column_start{
+        terminal_constants::PREFIX_MARKER_WIDTH +
+        terminal_constants::MINIMUM_NAME_WIDTH +
+        terminal_constants::NAME_METADATA_GAP +
+        terminal_constants::ATTRIBUTE_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING +
+        terminal_constants::TABLE_COLUMN_WIDTH +
+        terminal_constants::TABLE_COLUMN_WIDTH +
+        terminal_constants::TABLE_COLUMN_WIDTH
+    };
     bool options_menu_visible{false};
-    std::array<OptionItem, 8> options_items{};
-    std::size_t options_item_count{8};
+    std::array<
+        OptionItem,
+        OptionsState::menu_capacity_value
+    > options_items{};
+    std::size_t options_item_count{
+        OptionsState::menu_capacity_value
+    };
 };
 
 struct TerminalLayout {

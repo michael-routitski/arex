@@ -42,6 +42,8 @@ options header with `Viewing <full file path>` and uses the second row through
 the bottom of the terminal for the complete file. Up/Down, PageUp/PageDown,
 Home, and End scroll the file; Right/Enter and forward navigation are disabled.
 Left, Backspace, or `\` closes zoom preview.
+Zoom preview adds a five-character line-number gutter with four right-aligned
+number columns and a colon, plus one space before file text.
 
 Use the main-menu `Options ...` item or press `1` through `7` to toggle the seven
 header options. In the options menu, use arrow keys and Right/Enter to toggle the
@@ -67,6 +69,7 @@ Size, depth, dirs, and files use separate aligned table columns after names.
 Size, Depth, and Count share the same recursive launch-root scan
 and cached directory metadata. Options can be re-enabled without repeating the
 scan.
+DEPTH, DIRS, and FILES values stay stable as the menu viewport scrolls.
 
 The `4`/`Attr` toggle shows POSIX-style mode attributes in the fixed
 attribute column, for example `drwxrwxr-x` or `-rw-rw-r--`.
@@ -77,6 +80,12 @@ Attributes and timestamps use dim default text.
 Fixed fields stay left-aligned and use dim default text. Enabled size, depth,
 and count data uses dim default text in right-aligned eight-character
 columns after the item name.
+Directory and file markers are compact `D` and `F` labels. The NAME column
+comes first after the selection marker; ATTR, CREATED, and UPDATED follow
+NAME. Directory names use medium cyan text when unselected and bold cyan text when
+selected. Metadata remains medium/default text when unselected and normal
+brightness when selected. Directory names remain bold in both states and have
+no trailing `/`.
 
 ![Directory browsing preview](media/screenshot-1.jpg)
 ![Directory navigation preview](media/screenshot-2.jpg)

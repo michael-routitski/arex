@@ -63,7 +63,10 @@ bool ProcessKernel::execute_detached(
     return false;
 #else
     std::vector<std::string> formatted_args;
-    formatted_args.reserve(config.args.size() + 2);
+    formatted_args.reserve(
+        config.args.size() +
+        process_extra_arg_capacity
+    );
     formatted_args.push_back(config.command);
 
     bool replaced = false;
@@ -81,7 +84,10 @@ bool ProcessKernel::execute_detached(
     }
 
     std::vector<char*> argv_ptrs;
-    argv_ptrs.reserve(formatted_args.size() + 1);
+    argv_ptrs.reserve(
+        formatted_args.size() +
+        argv_null_terminator_count
+    );
     for (auto& arg : formatted_args) {
         argv_ptrs.push_back(arg.data());
     }
@@ -159,7 +165,10 @@ bool ProcessKernel::execute_foreground(
     return false;
 #else
     std::vector<std::string> formatted_args;
-    formatted_args.reserve(config.args.size() + 2);
+    formatted_args.reserve(
+        config.args.size() +
+        process_extra_arg_capacity
+    );
     formatted_args.push_back(config.command);
 
     bool replaced = false;
@@ -177,7 +186,10 @@ bool ProcessKernel::execute_foreground(
     }
 
     std::vector<char*> argv_ptrs;
-    argv_ptrs.reserve(formatted_args.size() + 1);
+    argv_ptrs.reserve(
+        formatted_args.size() +
+        argv_null_terminator_count
+    );
     for (auto& arg : formatted_args) {
         argv_ptrs.push_back(arg.data());
     }

@@ -1,11 +1,15 @@
 #ifndef AREX_KERNELS_PROCESS_KERNEL_HPP
 #define AREX_KERNELS_PROCESS_KERNEL_HPP
 
+#include <cstddef>
 #include <filesystem>
 #include <string>
 #include <vector>
 
 namespace arex::kernels {
+
+inline constexpr std::size_t process_extra_arg_capacity = 2;
+inline constexpr std::size_t argv_null_terminator_count = 1;
 
 struct CommandConfig {
     std::string name;

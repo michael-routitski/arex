@@ -71,7 +71,10 @@ std::size_t OptionsHeaderRenderer::render(
         return buffer.append(line) ? 1 : 0;
     }
 
-    static constexpr std::array<std::string_view, 7> option_labels{
+    static constexpr std::array<
+        std::string_view,
+        OptionsState::count_value
+    > option_labels{
         "[1] Size",
         "[2] Depth",
         "[3] Count",
@@ -94,7 +97,9 @@ std::size_t OptionsHeaderRenderer::render(
          line.segment_count < line.segments.size();
          ++i) {
         const std::size_t prefix_size =
-            i == 0 ? std::size_t{0} : std::size_t{2};
+            i == 0
+                ? std::size_t{0}
+                : terminal_constants::PREVIEW_PREFIX_WIDTH;
         const std::size_t remaining =
             terminal_cols - offset;
         const std::size_t available =
