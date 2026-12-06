@@ -97,6 +97,37 @@ KeyCode KeyboardKernel::read_key_nonblocking() {
                 case 'D': return KeyCode::Left;
                 case 'H': return KeyCode::Home;
                 case 'F': return KeyCode::End;
+                case '2': {
+                    char third = 0;
+                    if (::read(STDIN_FILENO, &third, 1) <= 0) {
+                        return KeyCode::Escape;
+                    }
+                    if (third == '~') {
+                        return KeyCode::Insert;
+                    }
+                    if (third == ';') {
+                        char modifier = 0;
+                        char final = 0;
+                        if (::read(STDIN_FILENO, &modifier, 1) <= 0 ||
+                            ::read(STDIN_FILENO, &final, 1) <= 0) {
+                            return KeyCode::Escape;
+                        }
+                        if (modifier == '2' &&
+                            final == '~') {
+                            return KeyCode::ShiftInsert;
+                        }
+                    }
+                    return KeyCode::Escape;
+                }
+                case '3': {
+                    char third = 0;
+                    if (::read(STDIN_FILENO, &third, 1) <= 0) {
+                        return KeyCode::Escape;
+                    }
+                    return third == '~'
+                        ? KeyCode::Delete
+                        : KeyCode::Escape;
+                }
                 case '5':
                 case '6': {
                     char third = 0;
@@ -126,6 +157,29 @@ KeyCode KeyboardKernel::read_key_blocking() {
         }
         ::usleep(1000);
     }
+}
+
+std::optional<char> KeyboardKernel::read_char_nonblocking() {
+    char ch = 0;
+    const auto bytes_read = ::read(STDIN_FILENO, &ch, 1);
+    if (bytes_read <= 0) {
+        return std::nullopt;
+    }
+    if (ch == '\x1b') {
+        char sequence[2]{};
+        ::usleep(1000);
+        if (::read(STDIN_FILENO, &sequence[0], 1) <= 0) {
+            return ch;
+        }
+        if (::read(STDIN_FILENO, &sequence[1], 1) <= 0) {
+            return ch;
+        }
+        if (sequence[0] == '[' &&
+            sequence[1] == 'D') {
+            return terminal_input_left_arrow;
+        }
+    }
+    return ch;
 }
 
 } // namespace arex::kernels

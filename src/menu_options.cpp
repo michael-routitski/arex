@@ -8,7 +8,7 @@ constexpr std::array<
     std::string_view,
     OptionsState::count_value
 > option_keys{
-    "[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]"
+    "[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]", "[8]"
 };
 
 constexpr std::array<
@@ -18,6 +18,7 @@ constexpr std::array<
     "Size",
     "Depth",
     "Count",
+    "LOC Count",
     "Attr",
     "Created",
     "Modified",
@@ -37,7 +38,7 @@ std::size_t option_index(kernels::KeyCode key) noexcept {
         case kernels::KeyCode::Five: return 4;
         case kernels::KeyCode::Six: return 5;
         case kernels::KeyCode::Seven: return 6;
-        case kernels::KeyCode::Eight: return OptionsState::count_value;
+        case kernels::KeyCode::Eight: return 7;
         default: return OptionsState::count_value;
     }
 }
@@ -90,9 +91,12 @@ void MenuOptions::rebuild_render_menu() {
         fixed_width;
     constexpr std::size_t column_width =
         terminal_constants::TABLE_COLUMN_WIDTH;
-    _render_state.depth_column_start =
+    _render_state.loc_column_start =
         _render_state.size_column_start +
-        column_width;
+        terminal_constants::VALUE_COLUMN_WIDTH;
+    _render_state.depth_column_start =
+        _render_state.loc_column_start +
+        terminal_constants::VALUE_COLUMN_WIDTH;
     _render_state.dirs_column_start =
         _render_state.depth_column_start +
         column_width;

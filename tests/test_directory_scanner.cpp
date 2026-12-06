@@ -1,4 +1,6 @@
 #include <arex/directory_scanner.hpp>
+#include <arex/fs_manager.hpp>
+#include <arex/settings.hpp>
 #include <cassert>
 #include <chrono>
 #include <filesystem>
@@ -24,6 +26,16 @@ int main() {
         stream << "metadata";
     }
     ::chmod(file.c_str(), 0640);
+    const std::filesystem::path cpp_file =
+        temp / "sample.cpp";
+    {
+        std::ofstream stream(cpp_file);
+        stream << "int main() {\n"
+                  "\n"
+                  "// comment\n"
+                  "return 0;\n"
+                  "}\n";
+    }
 
     const std::filesystem::path directory = temp / "sample-dir";
     std::filesystem::create_directory(directory);
@@ -37,7 +49,9 @@ int main() {
         stream << "nested";
     }
 
-    arex::DirectoryScanner scanner;
+    arex::FsManager fs_manager;
+    arex::DirectoryScanner scanner(fs_manager);
+    arex::settings().set_loc_scan_include_comments_check(false);
     std::vector<arex::DirectoryItem> items;
     const bool success = scanner.scan(temp, items);
     assert(success && "Directory scan failed");
@@ -58,6 +72,9 @@ int main() {
                        item.attributes.data(),
                        10
                    ) == "-rw-r-----");
+        }
+        if (item.name == "sample.cpp") {
+            assert(item.loc_count == 4);
         }
         if (item.name == "sample-dir") {
             saw_directory = true;

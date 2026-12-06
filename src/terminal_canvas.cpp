@@ -27,6 +27,9 @@ TerminalCanvas::TerminalCanvas(
       ),
       _preview_renderer(std::move(other._preview_renderer)),
       _menu_renderer(std::move(other._menu_renderer)),
+      _terminal_input_renderer(
+          std::move(other._terminal_input_renderer)
+      ),
       _options_renderer(std::move(other._options_renderer)) {
 }
 
@@ -47,6 +50,8 @@ TerminalCanvas& TerminalCanvas::operator=(
             std::move(other._preview_header_renderer);
         _preview_renderer = std::move(other._preview_renderer);
         _menu_renderer = std::move(other._menu_renderer);
+        _terminal_input_renderer =
+            std::move(other._terminal_input_renderer);
         _options_renderer = std::move(other._options_renderer);
     }
     return *this;
@@ -68,6 +73,11 @@ TerminalSize TerminalCanvas::get_terminal_size() {
     return kernels::TerminalKernel::get_terminal_size();
 }
 
+TerminalInputRenderer&
+TerminalCanvas::terminal_input_renderer() noexcept {
+    return _terminal_input_renderer;
+}
+
 TerminalLayout TerminalCanvas::calculate_layout(
     const RenderState& state
 ) const noexcept {
@@ -77,6 +87,27 @@ TerminalLayout TerminalCanvas::calculate_layout(
         terminal.rows,
         _line_buffer.capacity()
     );
+    if (state.preview_zoom) {
+        constexpr std::size_t zoom_header_rows = 1;
+        const std::size_t available_preview_rows =
+            current_lines > zoom_header_rows
+                ? current_lines - zoom_header_rows
+                : std::size_t{0};
+        const std::size_t preview_rows =
+            std::min(
+                available_preview_rows,
+                _line_buffer.capacity() -
+                    zoom_header_rows
+            );
+        return TerminalLayout{
+            .terminal = terminal,
+            .options_header_rows = zoom_header_rows,
+            .location_header_rows = 0,
+            .preview_rows = preview_rows,
+            .menu_rows = 0,
+            .status_rows = 0
+        };
+    }
     const std::size_t fixed_options_header_rows =
         state.options_menu_visible
             ? terminal_constants::LOCATION_HEADER_ROWS
@@ -85,31 +116,16 @@ TerminalLayout TerminalCanvas::calculate_layout(
         terminal_constants::LOCATION_HEADER_ROWS;
     constexpr std::size_t preview_separator_rows =
         terminal_constants::PREVIEW_SEPARATOR_ROWS;
+    const std::size_t terminal_input_rows =
+        state.terminal_input_visible
+            ? std::size_t{2}
+            : std::size_t{0};
     const std::size_t status_rows =
+        state.terminal_input_visible ||
         state.options_menu_visible ||
         state.status_message.empty()
         ? std::size_t{0}
         : std::size_t{1};
-    if (state.preview_zoom) {
-        const std::size_t available_preview_rows =
-            current_lines > fixed_options_header_rows
-                ? current_lines - fixed_options_header_rows
-                : std::size_t{0};
-        const std::size_t preview_rows =
-            std::min(
-                available_preview_rows,
-                _line_buffer.capacity() -
-                    fixed_options_header_rows
-            );
-        return TerminalLayout{
-            .terminal = terminal,
-            .options_header_rows = fixed_options_header_rows,
-            .location_header_rows = 0,
-            .preview_rows = preview_rows,
-            .menu_rows = 0,
-            .status_rows = 0
-        };
-    }
     const bool preview_enabled =
         state.options.is_enabled(OptionIndex::Preview);
     const std::size_t reserved_fixed_rows =
@@ -117,7 +133,9 @@ TerminalLayout TerminalCanvas::calculate_layout(
         fixed_location_header_rows +
         (preview_enabled ? preview_separator_rows : std::size_t{0});
     const std::size_t layout_fixed_rows =
-        reserved_fixed_rows + status_rows;
+        reserved_fixed_rows +
+        status_rows +
+        terminal_input_rows;
 
     const std::size_t available_content_rows =
         current_lines > layout_fixed_rows
@@ -129,7 +147,8 @@ TerminalLayout TerminalCanvas::calculate_layout(
                 terminal_constants::PREVIEW_HEIGHT_DIVISOR
             : std::size_t{0};
     const std::size_t menu_rows =
-        available_content_rows - preview_rows;
+        available_content_rows -
+        preview_rows;
 
     return TerminalLayout{
         .terminal = terminal,
@@ -137,7 +156,8 @@ TerminalLayout TerminalCanvas::calculate_layout(
         .location_header_rows = fixed_location_header_rows,
         .preview_rows = preview_rows,
         .menu_rows = menu_rows,
-        .status_rows = status_rows
+        .status_rows = status_rows,
+        .terminal_input_rows = terminal_input_rows
     };
 }
 
@@ -224,6 +244,7 @@ void TerminalCanvas::render(RenderState& state) {
         state.options,
         state.name_column_start,
         state.size_column_start,
+        state.loc_column_start,
         state.depth_column_start,
         state.dirs_column_start,
         state.files_column_start
@@ -239,6 +260,11 @@ void TerminalCanvas::render(RenderState& state) {
             state.selected_index,
             layout.menu_rows
         );
+    } else if (state.terminal_input_visible) {
+        (void)_terminal_input_renderer.render(
+            _line_buffer,
+            layout.terminal.cols
+        );
     } else {
         const MenuRenderResult menu_result =
             _menu_renderer.render(
@@ -251,6 +277,7 @@ void TerminalCanvas::render(RenderState& state) {
                 layout.terminal.cols,
                 state.name_column_start,
                 state.size_column_start,
+                state.loc_column_start,
                 state.depth_column_start,
                 state.dirs_column_start,
                 state.files_column_start

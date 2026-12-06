@@ -13,10 +13,12 @@ MenuApp::MenuApp()
           _navigator.canvas(),
           _navigator.keyboard_kernel(),
           _navigator.scanner(),
+          _navigator.fs_manager(),
           _navigator.current_dir(),
           _navigator.scanned_items(),
           _navigator.selected_index(),
-          _navigator.render_state()
+          _navigator.render_state(),
+          _navigator.canvas().terminal_input_renderer()
       ),
       _options(
           _navigator.options_state(),
@@ -67,53 +69,189 @@ int MenuApp::run(int argc, char** argv) {
         }
         bool should_render = false;
 
-        const kernels::KeyCode key =
-            _navigator.keyboard_kernel().read_key_nonblocking();
-        if (key != kernels::KeyCode::None) {
-            const MenuEvent event =
-                _mode == MenuMode::Navigation
-                    ? _navigator.handle_key(key)
-                    : _mode == MenuMode::Options
-                        ? _options.handle_key(key)
-                        : _actions.handle_key(key);
+        if (_mode == MenuMode::TerminalInput) {
+            const std::optional<char> input_character =
+                _navigator.keyboard_kernel().read_char_nonblocking();
+            if (input_character.has_value()) {
+                TerminalInputEvent input_event =
+                    TerminalInputEvent::Handled;
+                const char character = *input_character;
+                if (character == '\n' || character == '\r') {
+                    input_event =
+                        _navigator.canvas()
+                            .terminal_input_renderer()
+                            .handle_key(kernels::KeyCode::Enter);
+                } else if (character == '\x1b') {
+                    input_event =
+                        _navigator.canvas()
+                            .terminal_input_renderer()
+                            .handle_key(kernels::KeyCode::Escape);
+                } else if (character ==
+                           kernels::terminal_input_left_arrow) {
+                    input_event =
+                        _navigator.canvas()
+                            .terminal_input_renderer()
+                            .handle_key(kernels::KeyCode::Left);
+                } else if (character == 127 ||
+                           character == '\b') {
+                    input_event =
+                        _navigator.canvas()
+                            .terminal_input_renderer()
+                            .handle_key(kernels::KeyCode::Backspace);
+                } else {
+                    _navigator.canvas()
+                        .terminal_input_renderer()
+                        .append_character(character);
+                }
 
-            if (event.type == MenuEventType::OpenFileActions) {
-                _actions.open_file(event.target);
-                _mode = MenuMode::FileActions;
-                should_render = true;
-            } else if (
-                event.type == MenuEventType::OpenDirectoryActions
-            ) {
-                _actions.open_directory(event.target);
-                _mode = MenuMode::DirectoryActions;
-                should_render = true;
-            } else if (event.type == MenuEventType::CloseActions) {
-                _navigator.refresh();
-                _mode = MenuMode::Navigation;
-                should_render = true;
-            } else if (event.type == MenuEventType::OpenOptions) {
-                _options.open();
-                _mode = MenuMode::Options;
-                should_render = true;
-            } else if (event.type == MenuEventType::CloseOptions) {
-                _navigator.refresh();
-                _mode = MenuMode::Navigation;
-                should_render = true;
-            } else if (key != kernels::KeyCode::Unknown) {
-                should_render = true;
-            }
-
-            if (!_navigator.running() &&
-                key == kernels::KeyCode::Escape) {
-                break;
-            }
-            if (should_render) {
-                scanner_redraw_pending = false;
+                if (input_event ==
+                    TerminalInputEvent::Submitted) {
+                    _navigator.render_state()
+                        .terminal_input_visible = false;
+                    _actions.close(false);
+                    _navigator.refresh();
+                    _mode = MenuMode::Navigation;
+                    should_render = true;
+                } else if (input_event ==
+                           TerminalInputEvent::Cancelled) {
+                    _navigator.render_state()
+                        .terminal_input_visible = false;
+                    _mode = _terminal_input_return_mode;
+                    should_render = true;
+                } else {
+                    should_render = true;
+                }
+            } else {
+                std::this_thread::sleep_for(
+                    std::chrono::milliseconds(1)
+                );
             }
         } else {
-            std::this_thread::sleep_for(
-                std::chrono::milliseconds(1)
-            );
+            const kernels::KeyCode key =
+                _navigator.keyboard_kernel().read_key_nonblocking();
+            if (key != kernels::KeyCode::None) {
+                const MenuEvent event =
+                    _mode == MenuMode::Navigation
+                        ? _navigator.handle_key(key)
+                        : _mode == MenuMode::Options
+                            ? _options.handle_key(key)
+                            : _actions.handle_key(key);
+
+                if (event.type == MenuEventType::OpenFileActions) {
+                    _actions.open_file(event.target);
+                    _mode = MenuMode::FileActions;
+                    should_render = true;
+                } else if (
+                    event.type == MenuEventType::OpenNewFileInput
+                ) {
+                    _actions.start_new_file();
+                    if (_navigator.canvas()
+                            .terminal_input_renderer()
+                            .is_active()) {
+                        _terminal_input_return_mode =
+                            MenuMode::Navigation;
+                        _navigator.render_state()
+                            .terminal_input_visible = true;
+                        _mode = MenuMode::TerminalInput;
+                    }
+                    should_render = true;
+                } else if (
+                    event.type ==
+                    MenuEventType::OpenNewDirectoryInput
+                ) {
+                    _actions.start_new_directory();
+                    if (_navigator.canvas()
+                            .terminal_input_renderer()
+                            .is_active()) {
+                        _terminal_input_return_mode =
+                            MenuMode::Navigation;
+                        _navigator.render_state()
+                            .terminal_input_visible = true;
+                        _mode = MenuMode::TerminalInput;
+                    }
+                    should_render = true;
+                } else if (
+                    event.type ==
+                    MenuEventType::OpenDeleteFileInput
+                ) {
+                    _actions.start_delete_file(event.target);
+                    if (_navigator.canvas()
+                            .terminal_input_renderer()
+                            .is_active()) {
+                        _terminal_input_return_mode =
+                            MenuMode::Navigation;
+                        _navigator.render_state()
+                            .terminal_input_visible = true;
+                        _mode = MenuMode::TerminalInput;
+                    }
+                    should_render = true;
+                } else if (
+                    event.type ==
+                    MenuEventType::OpenDeleteDirectoryInput
+                ) {
+                    _actions.start_delete_directory(event.target);
+                    if (_navigator.canvas()
+                            .terminal_input_renderer()
+                            .is_active()) {
+                        _terminal_input_return_mode =
+                            MenuMode::Navigation;
+                        _navigator.render_state()
+                            .terminal_input_visible = true;
+                        _mode = MenuMode::TerminalInput;
+                    }
+                    should_render = true;
+                } else if (
+                    event.type ==
+                    MenuEventType::OpenDirectoryActions
+                ) {
+                    _actions.open_directory(event.target);
+                    _mode = MenuMode::DirectoryActions;
+                    should_render = true;
+                } else if (
+                    event.type ==
+                    MenuEventType::OpenTerminalInput
+                ) {
+                    _terminal_input_return_mode = _mode;
+                    _navigator.render_state()
+                        .terminal_input_visible = true;
+                    _mode = MenuMode::TerminalInput;
+                    should_render = true;
+                } else if (
+                    event.type == MenuEventType::CloseActions
+                ) {
+                    _navigator.render_state()
+                        .terminal_input_visible = false;
+                    _navigator.refresh();
+                    _mode = MenuMode::Navigation;
+                    should_render = true;
+                } else if (
+                    event.type == MenuEventType::OpenOptions
+                ) {
+                    _options.open();
+                    _mode = MenuMode::Options;
+                    should_render = true;
+                } else if (
+                    event.type == MenuEventType::CloseOptions
+                ) {
+                    _navigator.refresh();
+                    _mode = MenuMode::Navigation;
+                    should_render = true;
+                } else if (key != kernels::KeyCode::Unknown) {
+                    should_render = true;
+                }
+
+                if (!_navigator.running() &&
+                    key == kernels::KeyCode::Escape) {
+                    break;
+                }
+                if (should_render) {
+                    scanner_redraw_pending = false;
+                }
+            } else {
+                std::this_thread::sleep_for(
+                    std::chrono::milliseconds(1)
+                );
+            }
         }
 
         if (scanner_redraw_pending) {

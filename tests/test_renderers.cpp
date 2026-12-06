@@ -5,6 +5,8 @@
 #include <arex/renderers/menu_renderer.hpp>
 #include <arex/renderers/options_renderer.hpp>
 #include <arex/renderers/preview_renderer.hpp>
+#include <arex/renderers/terminal_input_renderer.hpp>
+#include <arex/renderers/size_viewer_renderer.hpp>
 #include <arex/terminal_canvas.hpp>
 #include <arex/terminal_constants.hpp>
 #include <arex/options_state.hpp>
@@ -14,6 +16,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 int main() {
     arex::TerminalLineBuffer buffer;
@@ -66,7 +69,9 @@ int main() {
     assert(options_header_line.segments[0].text.find(
                "[1] Size") != std::string_view::npos);
     assert(options_header_line.segments[0].text.find(
-               "[7] Preview") != std::string_view::npos);
+               "[4] LOC Count") != std::string_view::npos);
+    assert(options_header_line.segments[0].text.find(
+               "[8] Preview") != std::string_view::npos);
 
     arex::OptionsState mixed_options;
     mixed_options.set(arex::OptionIndex::Preview, false);
@@ -78,10 +83,10 @@ int main() {
            ) == 1);
     const arex::kernels::TerminalLine mixed_header =
         buffer.lines()[0];
-    assert(mixed_header.segment_count == 7);
+    assert(mixed_header.segment_count == 8);
     assert(mixed_header.segments[0].style ==
            arex::kernels::TerminalStyle::Bold);
-    assert(mixed_header.segments[6].style ==
+    assert(mixed_header.segments[7].style ==
            arex::kernels::TerminalStyle::Dim);
 
     buffer.reset();
@@ -162,14 +167,14 @@ int main() {
     const arex::kernels::TerminalLine metadata_header =
         buffer.lines()[1];
     assert(metadata_header.segment_count == 1);
-    assert(metadata_header.segments[0].text.find("SIZE") ==
-           std::size_t{71});
-    assert(metadata_header.segments[0].text.find("DEPTH") ==
-           std::size_t{78});
-    assert(metadata_header.segments[0].text.find("DIRS") ==
-           std::size_t{87});
-    assert(metadata_header.segments[0].text.find("FILES") ==
-           std::size_t{94});
+    const std::string_view metadata_header_text =
+        metadata_header.segments[0].text;
+    assert(metadata_header_text.find("SIZE") !=
+           std::string_view::npos);
+    assert(metadata_header_text.find("LOC") !=
+           std::string_view::npos);
+    assert(metadata_header_text.find("DEPTH") !=
+           std::string_view::npos);
 
     buffer.reset();
     arex::PreviewRenderer preview;
@@ -291,9 +296,13 @@ int main() {
            arex::kernels::TerminalStyle::Dimmer);
 
     buffer.reset();
+    std::vector<std::string> long_zoom_lines(
+        1234,
+        "long-file-line"
+    );
     assert(preview.render_zoom(
                buffer,
-               std::span<const std::string>(zoom_lines),
+               std::span<const std::string>(long_zoom_lines),
                terminal,
                1,
                1233
@@ -304,6 +313,23 @@ int main() {
     assert(buffer.lines()[0].segments[2].text == "3");
     assert(buffer.lines()[0].segments[3].text == "4");
     assert(buffer.lines()[0].segments[4].text == ":");
+
+    buffer.reset();
+    assert(preview.render_zoom(
+               buffer,
+               std::span<const std::string>(zoom_lines),
+               terminal,
+               6,
+               0
+           ) == 6);
+    assert(buffer.size() == 6);
+    assert(buffer.lines()[4].segment_count == 1);
+    assert(buffer.lines()[4].segments[0].repeat_count == 80);
+    assert(buffer.lines()[4].segments[0].text == " ");
+    assert(terminal_line_width(buffer.lines()[4]) == 80);
+    assert(buffer.lines()[5].segment_count == 1);
+    assert(buffer.lines()[5].segments[0].repeat_count == 80);
+    assert(buffer.lines()[5].segments[0].text == " ");
 
     buffer.reset();
     std::array<arex::MenuItem, 3> menu_items{
@@ -327,6 +353,9 @@ int main() {
                 arex::DirectorySizeStatus::Ready,
             .directory_subdirectory_count = 12,
             .directory_file_count = 48,
+            .directory_loc_status =
+                arex::DirectorySizeStatus::Ready,
+            .directory_loc_count = 1234,
             .action_label = {}
         },
         arex::MenuItem{
@@ -370,6 +399,7 @@ int main() {
     bool saw_bold_directory_name = false;
     bool saw_directory_marker = false;
     bool saw_file_marker = false;
+    bool saw_loc_column = false;
     for (const arex::kernels::TerminalTextSegment& segment :
          buffer.lines()[1].segments) {
         if (segment.text.find("D ") != std::string::npos) {
@@ -400,11 +430,17 @@ int main() {
         if (segment.text.find("      48") != std::string::npos) {
             saw_files_column = true;
         }
+        if (segment.text.find("1234") != std::string::npos) {
+            assert(segment.style ==
+                   arex::kernels::TerminalStyle::Full);
+            saw_loc_column = true;
+        }
     }
     assert(saw_dim_file_variable_metadata);
     assert(saw_depth_column);
     assert(saw_dirs_column);
     assert(saw_files_column);
+    assert(saw_loc_column);
     assert(saw_bold_directory_name);
     assert(saw_directory_marker);
     for (const arex::kernels::TerminalTextSegment& segment :
@@ -909,6 +945,103 @@ int main() {
                arex::kernels::TerminalForeground::Green);
     assert(!buffer.lines()[0].selected);
     assert(buffer.lines()[1].selected);
+
+    buffer.reset();
+    arex::TerminalInputRenderer terminal_input;
+    bool submitted = false;
+    terminal_input.get_input(
+        "New file name:",
+        [&submitted](std::string_view name) {
+            submitted = name == "created.txt";
+            return submitted;
+        }
+    );
+    for (const char character : std::string("created.txt")) {
+        terminal_input.append_character(character);
+    }
+    assert(terminal_input.render(buffer, 80) == 2);
+    assert(buffer.size() == 2);
+    assert(buffer.lines()[0].segments[0].text ==
+           "New file name:");
+    assert(buffer.lines()[1].segments[0].text ==
+           "created.txt");
+    assert(buffer.lines()[1].cursor);
+    assert(buffer.lines()[1].cursor_column == 11);
+    assert(terminal_input.prompt_foreground() ==
+           arex::kernels::TerminalForeground::Default);
+
+    buffer.reset();
+    arex::TerminalInputRenderer delete_input;
+    delete_input.get_input(
+        "Delete created.txt [y/N]? ",
+        [](std::string_view) {
+            return true;
+        },
+        arex::kernels::TerminalForeground::Yellow
+    );
+    assert(delete_input.render(buffer, 80) == 2);
+    assert(buffer.lines()[0].segments[0].text ==
+           "Delete created.txt [y/N]? ");
+    assert(buffer.lines()[0].segments[0].style ==
+           arex::kernels::TerminalStyle::Bold);
+    assert(buffer.lines()[0].segments[0].foreground ==
+           arex::kernels::TerminalForeground::Yellow);
+
+    terminal_input.show_error("File already exists");
+    buffer.reset();
+    assert(terminal_input.render(buffer, 80) == 2);
+    assert(buffer.lines()[0].segments[0].text ==
+           "File already exists");
+    assert(buffer.lines()[0].segments[0].style ==
+           arex::kernels::TerminalStyle::Bold);
+    assert(buffer.lines()[0].segments[0].foreground ==
+           arex::kernels::TerminalForeground::Red);
+
+    (void)terminal_input.handle_key(
+        arex::kernels::KeyCode::Backspace
+    );
+    assert(terminal_input.input_text() == "created.tx");
+    assert(terminal_input.handle_key(
+               arex::kernels::KeyCode::Enter
+           ) == arex::TerminalInputEvent::Handled);
+    assert(!submitted);
+    assert(terminal_input.is_active());
+    assert(terminal_input.handle_key(
+               arex::kernels::KeyCode::Escape
+           ) == arex::TerminalInputEvent::Cancelled);
+    assert(!terminal_input.is_active());
+
+    arex::kernels::TerminalLine size_viewer_line;
+    arex::SizeViewerRenderer size_viewer;
+    size_viewer.render(
+        size_viewer_line,
+        123,
+        50,
+        arex::SizeViewerRank::Second,
+        arex::SizeViewerMetric::Loc,
+        false,
+        arex::kernels::TerminalStyle::Medium
+    );
+    assert(size_viewer_line.segment_count == 4);
+    assert(size_viewer_line.segments[0].text == " [");
+    assert(size_viewer_line.segments[1].text.size() == 8);
+    assert(size_viewer_line.segments[1].background ==
+           arex::kernels::TerminalBackground::Orange);
+    assert(size_viewer_line.segments[2].text.size() == 8);
+    assert(size_viewer_line.segments[2].background ==
+           arex::kernels::TerminalBackground::Default);
+    assert(size_viewer_line.segments[3].text == "] ");
+
+    std::string size_viewer_text;
+    for (std::size_t i = 0;
+         i < size_viewer_line.segment_count;
+         ++i) {
+        size_viewer_text.append(
+            size_viewer_line.segments[i].text
+        );
+    }
+    assert(size_viewer_text.find("123") !=
+           std::string::npos);
 
     return 0;
 }

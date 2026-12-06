@@ -15,10 +15,9 @@ void write_right_aligned_header(
         terminal_constants::RENDER_TEXT_BUFFER_CAPACITY
     >& table,
     std::size_t column_start,
-    std::string_view label
+    std::string_view label,
+    std::size_t column_width
 ) noexcept {
-    constexpr std::size_t column_width =
-        terminal_constants::TABLE_COLUMN_WIDTH;
     if (column_start >= table.size()) {
         return;
     }
@@ -29,10 +28,7 @@ void write_right_aligned_header(
         );
     const std::size_t text_size =
         std::min(label.size(), available);
-    const std::size_t text_start =
-        available >= text_size
-            ? available - text_size
-            : std::size_t{0};
+    constexpr std::size_t text_start = 0;
     std::memcpy(
         table.data() + column_start + text_start,
         label.data(),
@@ -105,8 +101,12 @@ std::size_t LocationHeaderRenderer::render(
         name_width +
         terminal_constants::NAME_METADATA_GAP +
         fixed_width;
+    const std::size_t loc_column_start =
+        size_column_start +
+        terminal_constants::VALUE_COLUMN_WIDTH;
     const std::size_t depth_column_start =
-        size_column_start + column_width;
+        loc_column_start +
+        terminal_constants::VALUE_COLUMN_WIDTH;
     const std::size_t dirs_column_start =
         depth_column_start + column_width;
     const std::size_t files_column_start =
@@ -118,6 +118,7 @@ std::size_t LocationHeaderRenderer::render(
         state,
         name_column_start,
         size_column_start,
+        loc_column_start,
         depth_column_start,
         dirs_column_start,
         files_column_start
@@ -131,6 +132,7 @@ std::size_t LocationHeaderRenderer::render(
     const OptionsState& state,
     std::size_t name_column_start,
     std::size_t size_column_start,
+    std::size_t loc_column_start,
     std::size_t depth_column_start,
     std::size_t dirs_column_start,
     std::size_t files_column_start
@@ -283,26 +285,38 @@ std::size_t LocationHeaderRenderer::render(
             write_right_aligned_header(
                 _table_text,
                 size_column_start,
-                "SIZE"
+                "SIZE",
+                terminal_constants::VALUE_COLUMN_WIDTH
+            );
+        }
+        if (state.is_enabled(OptionIndex::LocCount)) {
+            write_right_aligned_header(
+                _table_text,
+                loc_column_start,
+                "LOC",
+                terminal_constants::VALUE_COLUMN_WIDTH
             );
         }
         if (state.is_enabled(OptionIndex::DirDepth)) {
             write_right_aligned_header(
                 _table_text,
                 depth_column_start,
-                "DEPTH"
+                "DEPTH",
+                terminal_constants::TABLE_COLUMN_WIDTH
             );
         }
         if (state.is_enabled(OptionIndex::DirCount)) {
             write_right_aligned_header(
                 _table_text,
                 dirs_column_start,
-                "DIRS"
+                "DIRS",
+                terminal_constants::TABLE_COLUMN_WIDTH
             );
             write_right_aligned_header(
                 _table_text,
                 files_column_start,
-                "FILES"
+                "FILES",
+                terminal_constants::TABLE_COLUMN_WIDTH
             );
         }
 

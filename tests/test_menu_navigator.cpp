@@ -68,7 +68,32 @@ int main() {
         );
         assert(!navigator.render_state().preview_zoom);
         assert(navigator.render_state().preview_zoom_path.empty());
+
+        const arex::MenuEvent delete_file_event =
+            navigator.handle_key(
+                arex::kernels::KeyCode::Delete
+            );
+        assert(delete_file_event.type ==
+               arex::MenuEventType::OpenDeleteFileInput);
+        assert(delete_file_event.target ==
+               navigator.current_dir() /
+               navigator.scanned_items()[first_regular_index].name);
     }
+
+    const arex::MenuEvent insert_event =
+        navigator.handle_key(arex::kernels::KeyCode::Insert);
+    assert(insert_event.type ==
+           arex::MenuEventType::OpenNewFileInput);
+    assert(insert_event.target == navigator.current_dir());
+
+    const arex::MenuEvent shift_insert_event =
+        navigator.handle_key(
+            arex::kernels::KeyCode::ShiftInsert
+        );
+    assert(shift_insert_event.type ==
+           arex::MenuEventType::OpenNewDirectoryInput);
+    assert(shift_insert_event.target ==
+           navigator.current_dir());
 
     std::size_t first_directory_index =
         navigator.scanned_items().size();
@@ -113,6 +138,15 @@ int main() {
         navigator.selected_index() = first_directory_index;
         navigator.render_state().selected_index =
             first_directory_index;
+        const arex::MenuEvent delete_directory_event =
+            navigator.handle_key(
+                arex::kernels::KeyCode::Delete
+            );
+        assert(delete_directory_event.type ==
+               arex::MenuEventType::OpenDeleteDirectoryInput);
+        assert(delete_directory_event.target ==
+               navigator.current_dir() /
+               navigator.scanned_items()[first_directory_index].name);
         (void)navigator.handle_key(
             arex::kernels::KeyCode::Enter
         );
@@ -121,6 +155,10 @@ int main() {
         (void)navigator.handle_key(
             arex::kernels::KeyCode::Left
         );
+        assert(navigator.selected_index() <
+               navigator.scanned_items().size());
+        assert(navigator.scanned_items()[navigator.selected_index()].name ==
+               first_directory_name);
 
         bool returned_directory_is_ready = false;
         for (const arex::MenuItem& item :
@@ -173,6 +211,12 @@ int main() {
 
     navigator.handle_key(arex::kernels::KeyCode::Four);
     assert(!navigator.render_state().options.is_enabled(
+               arex::OptionIndex::LocCount
+           ));
+    navigator.handle_key(arex::kernels::KeyCode::Four);
+
+    navigator.handle_key(arex::kernels::KeyCode::Five);
+    assert(!navigator.render_state().options.is_enabled(
                arex::OptionIndex::Attributes
            ));
     for (const arex::MenuItem& item :
@@ -182,9 +226,9 @@ int main() {
             assert(item.attributes[0] == '\0');
         }
     }
-    navigator.handle_key(arex::kernels::KeyCode::Four);
-
     navigator.handle_key(arex::kernels::KeyCode::Five);
+
+    navigator.handle_key(arex::kernels::KeyCode::Six);
     assert(!navigator.render_state().options.is_enabled(
                arex::OptionIndex::Created
            ));
@@ -195,9 +239,9 @@ int main() {
             assert(item.created_text[0] == '\0');
         }
     }
-    navigator.handle_key(arex::kernels::KeyCode::Five);
-
     navigator.handle_key(arex::kernels::KeyCode::Six);
+
+    navigator.handle_key(arex::kernels::KeyCode::Seven);
     assert(!navigator.render_state().options.is_enabled(
                arex::OptionIndex::Modified
            ));
@@ -208,7 +252,7 @@ int main() {
             assert(item.modified_text[0] == '\0');
         }
     }
-    navigator.handle_key(arex::kernels::KeyCode::Six);
+    navigator.handle_key(arex::kernels::KeyCode::Seven);
 
     navigator.handle_key(arex::kernels::KeyCode::Two);
     assert(!navigator.render_state().options.is_enabled(
@@ -322,11 +366,11 @@ int main() {
     assert(navigator.selected_index() == 0);
     assert(!navigator.render_state().menu_viewport_start_override);
 
-    navigator.handle_key(arex::kernels::KeyCode::Seven);
+    navigator.handle_key(arex::kernels::KeyCode::Eight);
     assert(!navigator.render_state().options.is_enabled(
                arex::OptionIndex::Preview
            ));
-    navigator.handle_key(arex::kernels::KeyCode::Seven);
+    navigator.handle_key(arex::kernels::KeyCode::Eight);
     assert(navigator.render_state().options.is_enabled(
                arex::OptionIndex::Preview
            ));

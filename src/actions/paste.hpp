@@ -13,23 +13,31 @@ inline bool paste_action(
     const ActionItem&
 ) {
     std::error_code ec;
+    FsManager& fs_manager =
+        context.fs_manager;
     if (!context.clipboard.has_content) {
         context.render_state.status_message =
             "[ERROR] Clipboard is empty.";
         return false;
     }
-    if (is_protected_top_level_directory(context.clipboard.source_path)) {
+    if (is_protected_top_level_directory(
+            fs_manager,
+            context.clipboard.source_path
+        )) {
         context.clipboard.has_content = false;
         context.render_state.status_message =
             "[ERROR] Cannot paste a protected top-level directory.";
         return false;
     }
-    if (is_protected_top_level_directory(context.current_dir)) {
+    if (is_protected_top_level_directory(
+            fs_manager,
+            context.current_dir
+        )) {
         context.render_state.status_message =
             "[ERROR] Cannot paste into a protected top-level directory.";
         return false;
     }
-    if (!std::filesystem::exists(context.clipboard.source_path, ec)) {
+    if (!fs_manager.exists(context.clipboard.source_path, ec)) {
         context.render_state.status_message =
             "[ERROR] Clipboard source no longer exists.";
         return false;
@@ -39,26 +47,25 @@ inline bool paste_action(
         context.current_dir / context.clipboard.source_path.filename();
 
     if (context.clipboard.is_cut) {
-        std::filesystem::rename(
+        const bool moved = fs_manager.move(
             context.clipboard.source_path,
             dest,
             ec
         );
-        if (!ec) {
+        if (moved && !ec) {
             context.clipboard.has_content = false;
             context.render_state.status_message =
                 "[SUCCESS] Moved " + dest.filename().string() + " here.";
         } else {
             ec.clear();
-            std::filesystem::copy(
+            const bool copied = fs_manager.copy(
                 context.clipboard.source_path,
                 dest,
-                std::filesystem::copy_options::recursive |
-                    std::filesystem::copy_options::copy_symlinks,
+                true,
                 ec
             );
-            if (!ec) {
-                std::filesystem::remove_all(
+            if (copied && !ec) {
+                (void)fs_manager.remove_all(
                     context.clipboard.source_path,
                     ec
                 );
@@ -79,14 +86,13 @@ inline bool paste_action(
             }
         }
     } else {
-        std::filesystem::copy(
+        const bool copied = fs_manager.copy(
             context.clipboard.source_path,
             dest,
-            std::filesystem::copy_options::recursive |
-                std::filesystem::copy_options::copy_symlinks,
+            true,
             ec
         );
-        if (!ec) {
+        if (copied && !ec) {
             context.render_state.status_message =
                 "[SUCCESS] Copied " +
                 dest.filename().string() + " here.";

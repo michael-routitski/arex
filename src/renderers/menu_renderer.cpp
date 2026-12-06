@@ -3,6 +3,7 @@
 #include <arex/terminal_canvas.hpp>
 #include <arex/terminal_constants.hpp>
 #include <arex/size_formatter.hpp>
+#include <arex/renderers/size_viewer_renderer.hpp>
 
 #include <algorithm>
 #include <array>
@@ -314,16 +315,20 @@ void append_metadata_column_uint(
     kernels::TerminalStyle metadata_style,
     std::size_t,
     std::size_t,
-    std::size_t,
+    std::size_t loc_column_start,
     std::size_t,
     std::size_t
 ) noexcept {
+    (void)loc_column_start;
     const bool has_metadata =
         (item.kind == ItemKind::File &&
-         item.file_size_visible) ||
+         (item.file_size_visible ||
+          item.file_loc_count_visible)) ||
         (item.kind == ItemKind::Directory &&
          (
              item.directory_size_status !=
+                 DirectorySizeStatus::None ||
+             item.directory_loc_status !=
                  DirectorySizeStatus::None ||
              item.directory_depth_status !=
                  DirectorySizeStatus::None ||
@@ -336,14 +341,14 @@ void append_metadata_column_uint(
 
     if (item.kind == ItemKind::File &&
         item.file_size_visible) {
-        const FormattedSize size =
-            format_size_fixed(item.file_size);
-        append_metadata_column(
+        SizeViewerRenderer viewer;
+        viewer.render(
             line,
-            std::string_view(
-                size.text.data(),
-                size.length
-            ),
+            item.file_size,
+            item.file_size_percentage,
+            item.file_size_rank,
+            SizeViewerMetric::Size,
+            false,
             metadata_style
         );
     } else if (item.kind == ItemKind::Directory &&
@@ -351,27 +356,78 @@ void append_metadata_column_uint(
                    DirectorySizeStatus::None) {
         if (item.directory_size_status ==
             DirectorySizeStatus::Waiting) {
-            append_metadata_column(
+            SizeViewerRenderer viewer;
+            viewer.render(
                 line,
-                "...",
+                0,
+                0,
+                SizeViewerRank::Normal,
+                SizeViewerMetric::Size,
+                true,
                 metadata_style
             );
         } else {
-            const FormattedSize size =
-                format_size_fixed(item.directory_size);
-            append_metadata_column(
+            SizeViewerRenderer viewer;
+            viewer.render(
                 line,
-                std::string_view(
-                    size.text.data(),
-                    size.length
-                ),
+                item.directory_size,
+                item.directory_size_percentage,
+                item.directory_size_rank,
+                SizeViewerMetric::Size,
+                false,
                 metadata_style
             );
         }
     } else {
-        append_metadata_column(
+        append_metadata_spaces(
             line,
-            "",
+            terminal_constants::VALUE_COLUMN_WIDTH,
+            metadata_style
+        );
+    }
+
+    if (item.kind == ItemKind::File &&
+        item.file_loc_count_visible) {
+        SizeViewerRenderer viewer;
+        viewer.render(
+            line,
+            item.file_loc_count,
+            item.file_loc_percentage,
+            item.file_loc_rank,
+            SizeViewerMetric::Loc,
+            false,
+            metadata_style
+        );
+    } else if (item.kind == ItemKind::Directory &&
+               item.directory_loc_status ==
+                   DirectorySizeStatus::Waiting) {
+        SizeViewerRenderer viewer;
+        viewer.render(
+            line,
+            0,
+            0,
+            SizeViewerRank::Normal,
+            SizeViewerMetric::Loc,
+            true,
+            metadata_style
+        );
+    } else if (item.kind == ItemKind::Directory &&
+               item.directory_loc_status ==
+                   DirectorySizeStatus::Ready) {
+        SizeViewerRenderer viewer;
+        viewer.render(
+            line,
+            item.directory_loc_count,
+            item.directory_loc_percentage,
+            item.directory_loc_rank,
+            SizeViewerMetric::Loc,
+            false,
+            metadata_style
+        );
+    } else {
+        append_metadata_spaces(
+            line,
+            terminal_constants::VALUE_COLUMN_WIDTH,
             metadata_style
         );
     }
@@ -722,8 +778,12 @@ MenuRenderResult MenuRenderer::render(
         name_width +
         terminal_constants::NAME_METADATA_GAP +
         fixed_width;
+    const std::size_t loc_column_start =
+        size_column_start +
+        terminal_constants::VALUE_COLUMN_WIDTH;
     const std::size_t depth_column_start =
-        size_column_start + column_width;
+        loc_column_start +
+        terminal_constants::VALUE_COLUMN_WIDTH;
     const std::size_t dirs_column_start =
         depth_column_start + column_width;
     const std::size_t files_column_start =
@@ -738,6 +798,7 @@ MenuRenderResult MenuRenderer::render(
         terminal_cols,
         name_column_start,
         size_column_start,
+        loc_column_start,
         depth_column_start,
         dirs_column_start,
         files_column_start
@@ -754,6 +815,41 @@ MenuRenderResult MenuRenderer::render(
     std::size_t terminal_cols,
     std::size_t name_column_start,
     std::size_t size_column_start,
+    std::size_t depth_column_start,
+    std::size_t dirs_column_start,
+    std::size_t files_column_start
+) noexcept {
+    const std::size_t loc_column_start =
+        size_column_start +
+        terminal_constants::VALUE_COLUMN_WIDTH;
+    return render(
+        buffer,
+        menu_items,
+        selected_index,
+        menu_height,
+        start_override,
+        requested_start,
+        terminal_cols,
+        name_column_start,
+        size_column_start,
+        loc_column_start,
+        depth_column_start,
+        dirs_column_start,
+        files_column_start
+    );
+}
+
+MenuRenderResult MenuRenderer::render(
+    TerminalLineBuffer& buffer,
+    std::span<const MenuItem> menu_items,
+    std::size_t selected_index,
+    std::size_t menu_height,
+    bool start_override,
+    std::size_t requested_start,
+    std::size_t terminal_cols,
+    std::size_t name_column_start,
+    std::size_t size_column_start,
+    std::size_t loc_column_start,
     std::size_t,
     std::size_t,
     std::size_t
@@ -893,7 +989,7 @@ MenuRenderResult MenuRenderer::render(
                     row_styles.metadata,
                     name_column_start,
                     size_column_start,
-                    0,
+                    loc_column_start,
                     0,
                     0
                 );
@@ -927,7 +1023,7 @@ MenuRenderResult MenuRenderer::render(
                     row_styles.metadata,
                     name_column_start,
                     size_column_start,
-                    0,
+                    loc_column_start,
                     0,
                     0
                 );

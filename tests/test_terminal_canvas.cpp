@@ -1,6 +1,7 @@
 #include <arex/terminal_canvas.hpp>
 #include <arex/terminal_constants.hpp>
 
+#include <algorithm>
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -45,6 +46,14 @@ int main() {
     const arex::TerminalLayout zoom_layout =
         layout_canvas.calculate_layout(layout_state);
     assert(zoom_layout.preview_rows > 0);
+    assert(zoom_layout.options_header_rows == 1);
+    assert(zoom_layout.preview_rows ==
+           std::min(
+               zoom_layout.terminal.rows > 1
+                   ? zoom_layout.terminal.rows - 1
+                   : std::size_t{0},
+               arex::TerminalLineBuffer::capacity_value - 1
+           ));
     assert(zoom_layout.menu_rows == 0);
     assert(zoom_layout.location_header_rows == 0);
 

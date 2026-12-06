@@ -1,4 +1,6 @@
 #include <arex/directory_size_scanner.hpp>
+#include <arex/fs_manager.hpp>
+#include <arex/settings.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -6,14 +8,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <dirent.h>
 #include <deque>
-#include <fcntl.h>
 #include <limits>
 #include <mutex>
 #include <string>
 #include <string_view>
-#include <sys/stat.h>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -31,6 +30,7 @@ struct DirectorySizeScanner::Implementation {
     struct DirNode {
         std::uint64_t direct_size{0};
         std::uint64_t recursive_size{0};
+        std::uint64_t recursive_loc_count{0};
         std::uint32_t max_depth{0};
         std::uint32_t subdirectory_count{0};
         std::uint32_t file_count{0};
@@ -53,7 +53,10 @@ struct DirectorySizeScanner::Implementation {
         std::uint16_t name_len{0};
     };
 
-    explicit Implementation(std::uint32_t worker_count) {
+    explicit Implementation(
+        FsManager& fs_manager,
+        std::uint32_t worker_count
+    ) : _fs_manager(&fs_manager) {
         const std::uint32_t normalized_worker_count =
             normalize_worker_count(worker_count);
         _workers.reserve(normalized_worker_count);
@@ -268,7 +271,8 @@ private:
                 .size = node.recursive_size,
                 .max_depth = node.max_depth,
                 .subdirectory_count = node.subdirectory_count,
-                .file_count = node.file_count
+                .file_count = node.file_count,
+                .loc_count = node.recursive_loc_count
             });
             _is_running = false;
             _active_tasks = 0;
@@ -286,7 +290,8 @@ private:
             .size = node.recursive_size,
             .max_depth = node.max_depth,
             .subdirectory_count = node.subdirectory_count,
-            .file_count = node.file_count
+            .file_count = node.file_count,
+            .loc_count = node.recursive_loc_count
         });
 
         const std::uint32_t parent = node.parent;
@@ -296,6 +301,8 @@ private:
             parent_node.subdirectory_count +=
                 node.subdirectory_count + 1;
             parent_node.file_count += node.file_count;
+            parent_node.recursive_loc_count +=
+                node.recursive_loc_count;
             parent_node.max_depth = std::max(
                 parent_node.max_depth,
                 node.max_depth + 1
@@ -359,6 +366,7 @@ private:
             directory_size_scanner_local_names_initial_capacity
         );
         std::vector<LocalChild> local_children;
+        std::vector<kernels::FsEntry> fs_entries;
         local_children.reserve(
             directory_size_scanner_local_children_initial_capacity
         );
@@ -399,20 +407,30 @@ private:
             }
 
             if (work.node_index == 0) {
-                struct stat root_stat{};
-                if (::lstat(path_buffer.c_str(), &root_stat) != 0 ||
-                    !S_ISDIR(root_stat.st_mode)) {
+                std::error_code root_ec;
+                if (!_fs_manager->is_directory(
+                        path_buffer,
+                        root_ec
+                    ) ||
+                    root_ec) {
                     std::lock_guard lock(_mutex);
                     fail_scan_locked(work.scan_id);
                     continue;
                 }
-
+                fs_entries.clear();
+                if (_fs_manager->enumerate_directory(
+                        path_buffer,
+                        fs_entries
+                    ) &&
+                    !fs_entries.empty()) {
+                    root_device =
+                        fs_entries.front().device;
+                }
                 std::lock_guard lock(_mutex);
                 if (work.scan_id != _active_scan_id.load() ||
                     !_is_running) {
                     continue;
                 }
-                root_device = root_stat.st_dev;
                 _root_device = root_device;
             }
 
@@ -421,13 +439,16 @@ private:
             }
 
             std::uint64_t direct_size = 0;
+            std::uint64_t direct_loc_count = 0;
             std::uint32_t direct_file_count = 0;
             local_names.clear();
             local_children.clear();
 
-            DIR* directory =
-                ::opendir(path_buffer.c_str());
-            if (directory == nullptr) {
+            fs_entries.clear();
+            if (!_fs_manager->enumerate_directory(
+                    path_buffer,
+                    fs_entries
+                )) {
                 std::lock_guard lock(_mutex);
                 if (work.scan_id != _active_scan_id.load() ||
                     !_is_running) {
@@ -440,6 +461,7 @@ private:
                         _nodes[work.node_index];
                     node.direct_size = 0;
                     node.recursive_size = 0;
+                    node.recursive_loc_count = 0;
                     node.max_depth = 0;
                     node.subdirectory_count = 0;
                     node.file_count = 0;
@@ -452,40 +474,22 @@ private:
                 }
                 continue;
             }
-
-            const int directory_fd = ::dirfd(directory);
-            struct dirent* entry = nullptr;
-            while ((entry = ::readdir(directory)) != nullptr) {
+            for (const kernels::FsEntry& fs_entry :
+                 fs_entries) {
                 if (work.scan_id != _active_scan_id_load()) {
                     break;
                 }
-
-                const char* name = entry->d_name;
-                if (is_dot_entry(name)) {
+                const std::string& name = fs_entry.name;
+                if (fs_entry.type ==
+                    kernels::FsEntryType::Symlink) {
                     continue;
                 }
-                if (entry->d_type == DT_LNK) {
-                    continue;
-                }
-
-                struct stat stat_buffer{};
-                if (::fstatat(
-                        directory_fd,
-                        name,
-                        &stat_buffer,
-                        AT_SYMLINK_NOFOLLOW
-                    ) != 0) {
-                    continue;
-                }
-                if (S_ISLNK(stat_buffer.st_mode)) {
-                    continue;
-                }
-                if (S_ISDIR(stat_buffer.st_mode)) {
-                    if (stat_buffer.st_dev != root_device) {
+                if (fs_entry.type ==
+                    kernels::FsEntryType::Directory) {
+                    if (fs_entry.device != root_device) {
                         continue;
                     }
-                    const std::size_t name_length =
-                        std::strlen(name);
+                    const std::size_t name_length = name.size();
                     if (name_length > UINT16_MAX) {
                         continue;
                     }
@@ -493,22 +497,39 @@ private:
                         static_cast<std::uint32_t>(
                             local_names.size()
                         );
-                    local_names.append(name, name_length);
+                    local_names.append(
+                        name.data(),
+                        name_length
+                    );
                     local_children.push_back(LocalChild{
                         .name_offset = name_offset,
                         .name_len =
                             static_cast<std::uint16_t>(name_length)
                     });
-                } else if (S_ISREG(stat_buffer.st_mode)) {
+                } else if (fs_entry.type ==
+                           kernels::FsEntryType::Regular) {
                     ++direct_file_count;
-                    if (stat_buffer.st_size > 0) {
-                        direct_size += static_cast<std::uint64_t>(
-                            stat_buffer.st_size
-                        );
+                    if (fs_entry.size > 0) {
+                        direct_size +=
+                            static_cast<std::uint64_t>(
+                                fs_entry.size
+                            );
+                    }
+                    if (settings().matches_loc_extension(name)) {
+                        std::string full_path = path_buffer;
+                        if (!full_path.empty() &&
+                            full_path.back() != '/') {
+                            full_path.push_back('/');
+                        }
+                        full_path.append(name);
+                        direct_loc_count +=
+                            _fs_manager->count_loc_file(
+                                std::filesystem::path(full_path),
+                                name
+                            );
                     }
                 }
             }
-            ::closedir(directory);
 
             if (work.scan_id != _active_scan_id_load()) {
                 continue;
@@ -525,6 +546,7 @@ private:
                 DirNode& node = _nodes[work.node_index];
                 node.direct_size = direct_size;
                 node.recursive_size = direct_size;
+                node.recursive_loc_count = direct_loc_count;
                 node.file_count = direct_file_count;
                 node.max_depth = 0;
                 node.subdirectory_count = 0;
@@ -602,12 +624,17 @@ private:
     std::vector<DirNode> _nodes;
     std::vector<char> _name_pool;
     std::deque<DirectorySizeEvent> _events;
+    FsManager* _fs_manager{nullptr};
 };
 
 DirectorySizeScanner::DirectorySizeScanner(
+    FsManager& fs_manager,
     std::uint32_t worker_count
 ) : _implementation(
-        std::make_unique<Implementation>(worker_count)
+        std::make_unique<Implementation>(
+            fs_manager,
+            worker_count
+        )
     ) {
 }
 

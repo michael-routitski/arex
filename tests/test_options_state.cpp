@@ -6,8 +6,8 @@
 int main() {
     arex::OptionsState state;
     static_assert(sizeof(state) == sizeof(std::uint64_t));
-    assert(state.bits == 0x7FU);
-    assert(state.count() == 7);
+    assert(state.bits == 0xFFU);
+    assert(state.count() == 8);
 
     for (std::size_t index = 0;
          index < arex::OptionsState::count_value;
@@ -29,9 +29,10 @@ int main() {
     state.toggle(arex::OptionIndex::Preview);
     assert(state.is_enabled(arex::OptionIndex::Preview));
 
-    state.set(7, false);
-    state.toggle(7);
-    assert(state.bits == 0x47U);
+    state.set(arex::OptionIndex::LocCount, false);
+    assert(!state.is_enabled(arex::OptionIndex::LocCount));
+    state.toggle(arex::OptionIndex::LocCount);
+    assert(state.is_enabled(arex::OptionIndex::LocCount));
 
     return 0;
 }

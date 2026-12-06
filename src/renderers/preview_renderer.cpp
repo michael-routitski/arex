@@ -371,6 +371,24 @@ std::size_t PreviewRenderer::render_zoom(
             line_index < preview_lines.size()
                 ? preview_lines[line_index]
                 : std::string_view{};
+        if (line_index >= preview_lines.size()) {
+            kernels::TerminalLine blank_line{
+                .segments = {},
+                .segment_count = 0,
+                .selected = false
+            };
+            append_segment(
+                blank_line,
+                " ",
+                kernels::TerminalStyle::Normal,
+                kernels::TerminalForeground::Default,
+                terminal.cols
+            );
+            if (buffer.append(blank_line)) {
+                ++rendered_lines;
+            }
+            continue;
+        }
         kernels::TerminalStyle row_style =
             kernels::TerminalStyle::Normal;
         if (overflow && scroll_offset > 0) {

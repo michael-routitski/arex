@@ -11,6 +11,8 @@
 
 namespace arex {
 
+class FsManager;
+
 inline constexpr std::size_t directory_scanner_initial_item_capacity = 256;
 inline constexpr std::size_t directory_scanner_fallback_path_capacity = 4096;
 
@@ -33,6 +35,7 @@ struct DirectoryItem {
     std::array<char, terminal_constants::TIMESTAMP_TEXT_CAPACITY>
         modified_text{};
     std::uintmax_t file_size{0};
+    std::uint64_t loc_count{0};
     std::size_t longest_name{0};
     std::size_t name_width{0};
 };
@@ -40,6 +43,7 @@ struct DirectoryItem {
 class DirectoryScanner {
 public:
     explicit DirectoryScanner(
+        FsManager& fs_manager,
         std::size_t initial_item_capacity =
             directory_scanner_initial_item_capacity
     );
@@ -52,6 +56,9 @@ public:
     DirectoryScanner& operator=(DirectoryScanner&&) noexcept = default;
 
     [[nodiscard]] bool scan(const std::filesystem::path& path, std::vector<DirectoryItem>& out_items);
+
+private:
+    FsManager* _fs_manager{nullptr};
 };
 
 } // namespace arex

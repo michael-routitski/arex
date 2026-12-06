@@ -45,13 +45,24 @@ Left, Backspace, or `\` closes zoom preview.
 Zoom preview adds a five-character line-number gutter with four right-aligned
 number columns and a colon, plus one space before file text.
 
-Use the main-menu `Options ...` item or press `1` through `7` to toggle the seven
+Use the main-menu `Options ...` item or press `1` through `8` to toggle the eight
 header options. In the options menu, use arrow keys and Right/Enter to toggle the
 selected option. Left, Backspace, or Escape closes the options menu.
 The options menu replaces the normal header with a two-line header containing
 ` [Options] ` and `Left/Esc to close, Right/Enter to toggle`.
 
-The `7`/`Preview` toggle hides the preview pane. With the pane hidden, the menu
+The `4`/`LOC Count` toggle shows recursive LOC totals for directories and
+individual LOC counts for matching source files. It follows the Size column.
+Size and LOC values use a 20-character proportional viewer inside 20-character
+columns. The viewer brackets a 16-character display with the value,
+and uses dark-blue, orange, or dark-red for the proportional prefix. The remainder
+uses the default terminal background.
+The highest file and directory values are ranked independently, as are their
+second-highest values.
+When comment ignoring is enabled in Settings, comment-only lines and block
+comments are excluded from LOC totals.
+
+The `8`/`Preview` toggle hides the preview pane. With the pane hidden, the menu
 uses the remaining terminal height.
 
 The `1`/`Size` toggle shows regular-file sizes after file names without square
@@ -93,6 +104,23 @@ no trailing `/`.
 Run core basic commands instantly.
 
 ![File actions preview](media/screenshot-3.jpg)
+
+File and directory action menus include `New file` and `New dir`.
+These actions replace the menu area with a two-line terminal input:
+the prompt/status line is shown first, and the name is typed on the line below.
+Press Enter to create the entry in the current directory. Existing names,
+invalid names, and filesystem errors are shown in red on the status line.
+The typed-name line shows a real terminal cursor and hides it again after input closes.
+File and directory action menus also include `Delete file` and `Delete dir`.
+Delete confirmations use a yellow `[y/N]` prompt; press `y` to delete, `n`
+or Enter at the default to cancel. Left/Back arrows and Escape return to the
+previous action menu.
+
+Hotkeys:
+
+- `Insert` creates a new file in the active directory.
+- `Shift+Insert` creates a new directory in the active directory.
+- `Delete` confirms deletion of the selected file or directory.
 
 ## Subtle nod to my favorite car
 

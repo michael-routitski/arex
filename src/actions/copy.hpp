@@ -10,7 +10,10 @@ inline bool copy_action(
     ActionContext& context,
     const ActionItem&
 ) {
-    if (is_protected_top_level_directory(context.target)) {
+    if (is_protected_top_level_directory(
+            context.fs_manager,
+            context.target
+        )) {
         context.render_state.status_message =
             "[ERROR] Cannot copy a protected top-level directory.";
         return false;

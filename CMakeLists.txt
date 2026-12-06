@@ -21,6 +21,9 @@ include(Sanitizers)
 
 # Core Library Target
 add_library(arex_core STATIC
+    src/settings.cpp
+    src/fs_manager.cpp
+    src/kernels/fs_kernel.cpp
     src/options_state.cpp
     src/terminal_canvas.cpp
     src/terminal_line_buffer.cpp
@@ -30,7 +33,9 @@ add_library(arex_core STATIC
     src/renderers/preview_header_renderer.cpp
     src/renderers/preview_renderer.cpp
     src/renderers/menu_renderer.cpp
+    src/renderers/size_viewer_renderer.cpp
     src/renderers/options_renderer.cpp
+    src/renderers/terminal_input_renderer.cpp
     src/kernels/terminal_kernel.cpp
     src/file_previewer.cpp
     src/kernels/process_kernel.cpp

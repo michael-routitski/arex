@@ -10,7 +10,7 @@
 
 namespace arex::kernels {
 
-inline constexpr std::size_t terminal_segment_capacity = 16;
+inline constexpr std::size_t terminal_segment_capacity = 32;
 inline constexpr std::size_t terminal_output_buffer_capacity = 8192;
 inline constexpr std::size_t terminal_default_rows = 24;
 inline constexpr std::size_t terminal_default_cols = 80;
@@ -38,7 +38,10 @@ enum class TerminalForeground : std::uint8_t {
 
 enum class TerminalBackground : std::uint8_t {
     Default = 0,
-    DarkGrey
+    DarkGrey,
+    DarkBlue,
+    DarkRed,
+    Orange
 };
 
 struct TerminalTextSegment {
@@ -57,6 +60,8 @@ struct TerminalLine {
     std::size_t segment_count{0};
     bool selected{false};
     TerminalBackground background{TerminalBackground::Default};
+    bool cursor{false};
+    std::size_t cursor_column{0};
 };
 
 struct TerminalSize {
@@ -73,6 +78,7 @@ inline constexpr std::string_view ANSI_HIDE_CURSOR = "\x1b[?25l";
 inline constexpr std::string_view ANSI_SHOW_CURSOR = "\x1b[?25h";
 inline constexpr std::string_view ANSI_CLEAR_LINE = "\x1b[K";
 inline constexpr std::string_view ANSI_RESET = "\x1b[0m";
+inline constexpr std::string_view ANSI_CURSOR_POSITION = "\x1b[";
 inline constexpr std::string_view ANSI_BOLD = "\x1b[1m";
 inline constexpr std::string_view ANSI_DIM = "\x1b[2m";
 inline constexpr std::string_view ANSI_CYAN = "\x1b[36m";
@@ -82,6 +88,12 @@ inline constexpr std::string_view ANSI_YELLOW = "\x1b[33m";
 inline constexpr std::string_view ANSI_MAGENTA = "\x1b[35m";
 inline constexpr std::string_view ANSI_DARK_GREY_BACKGROUND =
     "\x1b[48;2;48;48;48m";
+inline constexpr std::string_view ANSI_DARK_BLUE_BACKGROUND =
+    "\x1b[48;2;24;48;96m";
+inline constexpr std::string_view ANSI_DARK_RED_BACKGROUND =
+    "\x1b[48;2;96;24;24m";
+inline constexpr std::string_view ANSI_ORANGE_BACKGROUND =
+    "\x1b[48;2;112;64;16m";
 inline constexpr std::string_view ANSI_DIM_TEXT = "\x1b[38;2;144;144;144m";
 inline constexpr std::string_view ANSI_MEDIUM_TEXT = "\x1b[38;2;176;176;176m";
 inline constexpr std::string_view ANSI_DIMMER_TEXT = "\x1b[38;2;80;80;80m";
@@ -121,6 +133,10 @@ public:
 private:
     void append_output(std::string_view contents);
     void append_output(const char* contents, std::size_t size);
+    void append_cursor_position(
+        std::size_t row,
+        std::size_t column
+    );
     void append_segment(
         const TerminalTextSegment& segment,
         TerminalBackground background
@@ -133,6 +149,7 @@ private:
     > _output_buffer{};
     std::size_t _output_size{0};
     bool _in_alternate_screen{false};
+    bool _cursor_visible{true};
 };
 
 } // namespace arex::kernels

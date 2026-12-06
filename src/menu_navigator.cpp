@@ -8,7 +8,13 @@
 namespace arex {
 
 MenuNavigator::MenuNavigator()
-    : _previewer(
+    : _scanner(_fs_manager),
+      _directory_size_scanner(
+          _fs_manager,
+          directory_size_scanner_default_worker_count
+      ),
+      _previewer(
+          _fs_manager,
           terminal_constants::PREVIEW_MAX_LINES + 1,
           file_previewer_default_max_bytes
       ) {
@@ -23,13 +29,19 @@ MenuNavigator::MenuNavigator()
 }
 
 bool MenuNavigator::initialize(int argc, char** argv) {
-    _current_dir = std::filesystem::current_path();
+    std::error_code current_ec;
+    _current_dir =
+        _fs_manager.current_path(current_ec);
+    if (current_ec) {
+        return false;
+    }
     if (argc > 1) {
         std::filesystem::path requested_path(argv[1]);
         std::error_code ec;
-        if (std::filesystem::exists(requested_path, ec) &&
-            std::filesystem::is_directory(requested_path, ec)) {
-            _current_dir = std::filesystem::canonical(requested_path, ec);
+        if (_fs_manager.exists(requested_path, ec) &&
+            _fs_manager.is_directory(requested_path, ec)) {
+            _current_dir =
+                _fs_manager.canonical(requested_path, ec);
         }
     }
     _initial_root = _current_dir;
@@ -64,6 +76,10 @@ kernels::KeyboardKernel& MenuNavigator::keyboard_kernel() noexcept {
 
 DirectoryScanner& MenuNavigator::scanner() noexcept {
     return _scanner;
+}
+
+FsManager& MenuNavigator::fs_manager() noexcept {
+    return _fs_manager;
 }
 
 std::filesystem::path& MenuNavigator::current_dir() noexcept {
@@ -170,15 +186,196 @@ void MenuNavigator::recalculate_column_layout() noexcept {
         fixed_width;
     constexpr std::size_t column_width =
         terminal_constants::TABLE_COLUMN_WIDTH;
-    _render_state.depth_column_start =
+    _render_state.loc_column_start =
         _render_state.size_column_start +
-        column_width;
+        terminal_constants::VALUE_COLUMN_WIDTH;
+    _render_state.depth_column_start =
+        _render_state.loc_column_start +
+        terminal_constants::VALUE_COLUMN_WIDTH;
     _render_state.dirs_column_start =
         _render_state.depth_column_start +
         column_width;
     _render_state.files_column_start =
         _render_state.dirs_column_start +
         column_width;
+}
+
+namespace {
+
+[[nodiscard]] std::uint8_t size_viewer_percentage(
+    std::uint64_t value,
+    std::uint64_t total
+) noexcept {
+    if (total == 0 || value == 0) {
+        return 0;
+    }
+    if (value >= total) {
+        return 100;
+    }
+    const double ratio =
+        static_cast<double>(value) /
+        static_cast<double>(total);
+    const std::uint8_t percentage =
+        static_cast<std::uint8_t>(
+            ratio * 100.0 + 0.5
+        );
+    return percentage > 100
+        ? 100
+        : percentage;
+}
+
+void add_top_two(
+    std::uint64_t value,
+    std::uint64_t& highest,
+    std::uint64_t& second
+) noexcept {
+    if (value > highest) {
+        second = highest;
+        highest = value;
+    } else if (value > second &&
+               value < highest) {
+        second = value;
+    }
+}
+
+[[nodiscard]] SizeViewerRank size_viewer_rank(
+    std::uint64_t value,
+    std::uint64_t highest,
+    std::uint64_t second
+) noexcept {
+    if (value == 0) {
+        return SizeViewerRank::Normal;
+    }
+    if (value == highest) {
+        return SizeViewerRank::Highest;
+    }
+    if (second < highest &&
+        value == second) {
+        return SizeViewerRank::Second;
+    }
+    return SizeViewerRank::Normal;
+}
+
+} // namespace
+
+void MenuNavigator::recalculate_size_viewer_metrics() noexcept {
+    std::uint64_t file_size_total = 0;
+    std::uint64_t directory_size_total = 0;
+    std::uint64_t file_loc_total = 0;
+    std::uint64_t directory_loc_total = 0;
+    std::uint64_t file_size_highest = 0;
+    std::uint64_t file_size_second = 0;
+    std::uint64_t directory_size_highest = 0;
+    std::uint64_t directory_size_second = 0;
+    std::uint64_t file_loc_highest = 0;
+    std::uint64_t file_loc_second = 0;
+    std::uint64_t directory_loc_highest = 0;
+    std::uint64_t directory_loc_second = 0;
+
+    for (MenuItem& item : _render_state.menu_items) {
+        item.file_size_percentage = 0;
+        item.file_loc_percentage = 0;
+        item.directory_size_percentage = 0;
+        item.directory_loc_percentage = 0;
+        item.file_size_rank = SizeViewerRank::Normal;
+        item.file_loc_rank = SizeViewerRank::Normal;
+        item.directory_size_rank = SizeViewerRank::Normal;
+        item.directory_loc_rank = SizeViewerRank::Normal;
+
+        if (item.kind == ItemKind::File) {
+            if (item.file_size_visible) {
+                file_size_total += item.file_size;
+                add_top_two(
+                    item.file_size,
+                    file_size_highest,
+                    file_size_second
+                );
+            }
+            if (item.file_loc_count_visible) {
+                file_loc_total += item.file_loc_count;
+                add_top_two(
+                    item.file_loc_count,
+                    file_loc_highest,
+                    file_loc_second
+                );
+            }
+        } else if (item.kind == ItemKind::Directory) {
+            if (item.directory_size_status ==
+                DirectorySizeStatus::Ready) {
+                directory_size_total += item.directory_size;
+                add_top_two(
+                    item.directory_size,
+                    directory_size_highest,
+                    directory_size_second
+                );
+            }
+            if (item.directory_loc_status ==
+                DirectorySizeStatus::Ready) {
+                directory_loc_total +=
+                    item.directory_loc_count;
+                add_top_two(
+                    item.directory_loc_count,
+                    directory_loc_highest,
+                    directory_loc_second
+                );
+            }
+        }
+    }
+
+    const std::uint64_t size_total =
+        file_size_total + directory_size_total;
+    const std::uint64_t loc_total =
+        file_loc_total + directory_loc_total;
+
+    for (MenuItem& item : _render_state.menu_items) {
+        if (item.kind == ItemKind::File) {
+            item.file_size_percentage =
+                size_viewer_percentage(
+                    item.file_size,
+                    size_total
+                );
+            item.file_loc_percentage =
+                size_viewer_percentage(
+                    item.file_loc_count,
+                    loc_total
+                );
+            item.file_size_rank =
+                size_viewer_rank(
+                    item.file_size,
+                    file_size_highest,
+                    file_size_second
+                );
+            item.file_loc_rank =
+                size_viewer_rank(
+                    item.file_loc_count,
+                    file_loc_highest,
+                    file_loc_second
+                );
+        } else if (item.kind == ItemKind::Directory) {
+            item.directory_size_percentage =
+                size_viewer_percentage(
+                    item.directory_size,
+                    size_total
+                );
+            item.directory_loc_percentage =
+                size_viewer_percentage(
+                    item.directory_loc_count,
+                    loc_total
+                );
+            item.directory_size_rank =
+                size_viewer_rank(
+                    item.directory_size,
+                    directory_size_highest,
+                    directory_size_second
+                );
+            item.directory_loc_rank =
+                size_viewer_rank(
+                    item.directory_loc_count,
+                    directory_loc_highest,
+                    directory_loc_second
+                );
+        }
+    }
 }
 
 void MenuNavigator::update_render_menu() {
@@ -227,6 +424,9 @@ void MenuNavigator::update_render_menu() {
             DirectorySizeStatus::None;
         std::uint32_t directory_subdirectory_count = 0;
         std::uint32_t directory_file_count = 0;
+        DirectorySizeStatus directory_loc_status =
+            DirectorySizeStatus::None;
+        std::uint64_t directory_loc_count = 0;
         std::array<
             char,
             terminal_constants::ATTRIBUTE_TEXT_CAPACITY
@@ -276,6 +476,9 @@ void MenuNavigator::update_render_menu() {
                 ) ||
                 _render_state.options.is_enabled(
                     OptionIndex::DirCount
+                ) ||
+                _render_state.options.is_enabled(
+                    OptionIndex::LocCount
                 )
             )) {
             const std::uint32_t directory_id =
@@ -328,6 +531,20 @@ void MenuNavigator::update_render_menu() {
                         DirectorySizeStatus::Waiting;
                 }
             }
+            if (_render_state.options.is_enabled(
+                    OptionIndex::LocCount
+                )) {
+                if (metadata != nullptr &&
+                    metadata->ready != 0) {
+                    directory_loc_status =
+                        DirectorySizeStatus::Ready;
+                    directory_loc_count =
+                        metadata->loc_count;
+                } else {
+                    directory_loc_status =
+                        DirectorySizeStatus::Waiting;
+                }
+            }
             ensure_directory_size_capacity(directory_id);
             _directory_menu_indices[directory_id] =
                 item_index;
@@ -344,6 +561,12 @@ void MenuNavigator::update_render_menu() {
                 _render_state.options.is_enabled(
                     OptionIndex::Size
                 ),
+            .file_loc_count = item.loc_count,
+            .file_loc_count_visible =
+                item.type == FileType::Regular &&
+                _render_state.options.is_enabled(
+                    OptionIndex::LocCount
+                ),
             .directory_size_status = directory_size_status,
             .directory_size = directory_size,
             .directory_depth_status =
@@ -356,6 +579,10 @@ void MenuNavigator::update_render_menu() {
                 directory_subdirectory_count,
             .directory_file_count =
                 directory_file_count,
+            .directory_loc_status =
+                directory_loc_status,
+            .directory_loc_count =
+                directory_loc_count,
             .attributes = attributes,
             .created_text = created_text,
             .modified_text = modified_text,
@@ -388,6 +615,7 @@ void MenuNavigator::update_render_menu() {
         .action_name_foreground =
             kernels::TerminalForeground::Magenta
     });
+    recalculate_size_viewer_metrics();
 }
 
 void MenuNavigator::update_preview() {
@@ -475,7 +703,7 @@ void MenuNavigator::open_preview_zoom() {
     const std::filesystem::path target =
         _current_dir / selected.name;
     std::error_code file_ec;
-    if (!std::filesystem::is_regular_file(target, file_ec) ||
+    if (!_fs_manager.is_regular_file(target, file_ec) ||
         file_ec) {
         return;
     }
@@ -592,6 +820,7 @@ void MenuNavigator::apply_directory_size_events(
                 metadata.subdirectory_count =
                     event.subdirectory_count;
                 metadata.file_count = event.file_count;
+                metadata.loc_count = event.loc_count;
                 metadata.ready = 1;
             }
             continue;
@@ -615,6 +844,7 @@ void MenuNavigator::apply_directory_size_events(
         metadata.subdirectory_count =
             event.subdirectory_count;
         metadata.file_count = event.file_count;
+        metadata.loc_count = event.loc_count;
         metadata.ready = 1;
 
         if (directory_id < _directory_menu_indices.size()) {
@@ -653,9 +883,19 @@ void MenuNavigator::apply_directory_size_events(
                         event.file_count;
                     _directory_size_menu_changed = true;
                 }
+                if (_render_state.options.is_enabled(
+                        OptionIndex::LocCount
+                    )) {
+                    menu_item.directory_loc_status =
+                        DirectorySizeStatus::Ready;
+                    menu_item.directory_loc_count =
+                        event.loc_count;
+                    _directory_size_menu_changed = true;
+                }
             }
         }
     }
+    recalculate_size_viewer_metrics();
 }
 
 void MenuNavigator::reconcile_directory_size_scan() {
@@ -668,6 +908,9 @@ void MenuNavigator::reconcile_directory_size_scan() {
         ) ||
         _render_state.options.is_enabled(
             OptionIndex::DirCount
+        ) ||
+        _render_state.options.is_enabled(
+            OptionIndex::LocCount
         );
     if (!metadata_enabled) {
         if (_directory_size_scan_id != 0 ||
@@ -826,6 +1069,36 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
             _render_state.status_message.clear();
             update_preview();
             break;
+        case kernels::KeyCode::Insert:
+            return {
+                MenuEventType::OpenNewFileInput,
+                _current_dir
+            };
+        case kernels::KeyCode::ShiftInsert:
+            return {
+                MenuEventType::OpenNewDirectoryInput,
+                _current_dir
+            };
+        case kernels::KeyCode::Delete:
+            if (_selected_index < _scanned_items.size()) {
+                const DirectoryItem& selected =
+                    _scanned_items[_selected_index];
+                const std::filesystem::path target =
+                    _current_dir / selected.name;
+                if (selected.type == FileType::Directory) {
+                    return {
+                        MenuEventType::OpenDeleteDirectoryInput,
+                        target
+                    };
+                }
+                if (selected.type == FileType::Regular) {
+                    return {
+                        MenuEventType::OpenDeleteFileInput,
+                        target
+                    };
+                }
+            }
+            break;
         case kernels::KeyCode::Right:
         case kernels::KeyCode::Enter:
             if (_selected_index == _scanned_items.size() + 1) {
@@ -845,8 +1118,11 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
                 if (selected.type == FileType::Directory) {
                     std::error_code ec;
                     if (_scanner.scan(target, _scanned_items)) {
+                        _return_selection_names.push_back(
+                            selected.name
+                        );
                         _current_dir =
-                            std::filesystem::canonical(target, ec);
+                            _fs_manager.canonical(target, ec);
                         _selected_index = 0;
                         _render_state.selected_index = 0;
                         _render_state.status_message.clear();
@@ -872,9 +1148,30 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
                 const std::filesystem::path parent =
                     _current_dir.parent_path();
                 if (_scanner.scan(parent, _scanned_items)) {
+                    std::string return_selection_name;
+                    if (!_return_selection_names.empty()) {
+                        return_selection_name =
+                            std::move(
+                                _return_selection_names.back()
+                            );
+                        _return_selection_names.pop_back();
+                    }
                     _current_dir = parent;
                     _selected_index = 0;
-                    _render_state.selected_index = 0;
+                    if (!return_selection_name.empty()) {
+                        for (std::size_t item_index = 0;
+                             item_index <
+                                 _scanned_items.size();
+                             ++item_index) {
+                            if (_scanned_items[item_index].name ==
+                                return_selection_name) {
+                                _selected_index = item_index;
+                                break;
+                            }
+                        }
+                    }
+                    _render_state.selected_index =
+                        _selected_index;
                     _render_state.status_message.clear();
                     refresh();
                 } else {
@@ -906,21 +1203,27 @@ MenuEvent MenuNavigator::handle_key(kernels::KeyCode key) {
             update_render_menu();
             break;
         case kernels::KeyCode::Four:
+            _render_state.options.toggle(OptionIndex::LocCount);
+            _render_state.status_message.clear();
+            reconcile_directory_size_scan();
+            update_render_menu();
+            break;
+        case kernels::KeyCode::Five:
             _render_state.options.toggle(OptionIndex::Attributes);
             _render_state.status_message.clear();
             update_render_menu();
             break;
-        case kernels::KeyCode::Five:
+        case kernels::KeyCode::Six:
             _render_state.options.toggle(OptionIndex::Created);
             _render_state.status_message.clear();
             update_render_menu();
             break;
-        case kernels::KeyCode::Six:
+        case kernels::KeyCode::Seven:
             _render_state.options.toggle(OptionIndex::Modified);
             _render_state.status_message.clear();
             update_render_menu();
             break;
-        case kernels::KeyCode::Seven:
+        case kernels::KeyCode::Eight:
             _render_state.options.toggle(OptionIndex::Preview);
             _render_state.status_message.clear();
             break;

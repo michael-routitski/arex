@@ -38,6 +38,7 @@ public:
         const OptionsState& state,
         std::size_t name_column_start,
         std::size_t size_column_start,
+        std::size_t loc_column_start,
         std::size_t depth_column_start,
         std::size_t dirs_column_start,
         std::size_t files_column_start

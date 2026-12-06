@@ -12,6 +12,7 @@ enum class OptionIndex : std::uint8_t {
     Size = 0,
     DirDepth,
     DirCount,
+    LocCount,
     Attributes,
     Created,
     Modified,
@@ -19,10 +20,10 @@ enum class OptionIndex : std::uint8_t {
 };
 
 struct OptionsState {
-    static constexpr std::size_t count_value = 7;
+    static constexpr std::size_t count_value = 8;
     static constexpr std::size_t menu_capacity_value =
         count_value + 1;
-    static constexpr std::uint64_t default_bits = 0x7FU;
+    static constexpr std::uint64_t default_bits = 0xFFU;
 
     std::uint64_t bits{default_bits};
 

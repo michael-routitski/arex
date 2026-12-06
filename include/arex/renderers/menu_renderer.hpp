@@ -51,6 +51,21 @@ public:
         std::size_t terminal_cols,
         std::size_t name_column_start,
         std::size_t size_column_start,
+        std::size_t loc_column_start,
+        std::size_t depth_column_start,
+        std::size_t dirs_column_start,
+        std::size_t files_column_start
+    ) noexcept;
+    [[nodiscard]] MenuRenderResult render(
+        TerminalLineBuffer& buffer,
+        std::span<const MenuItem> menu_items,
+        std::size_t selected_index,
+        std::size_t menu_height,
+        bool start_override,
+        std::size_t requested_start,
+        std::size_t terminal_cols,
+        std::size_t name_column_start,
+        std::size_t size_column_start,
         std::size_t depth_column_start,
         std::size_t dirs_column_start,
         std::size_t files_column_start

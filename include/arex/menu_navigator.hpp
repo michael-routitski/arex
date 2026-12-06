@@ -2,6 +2,7 @@
 #define AREX_MENU_NAVIGATOR_HPP
 
 #include <arex/directory_scanner.hpp>
+#include <arex/fs_manager.hpp>
 #include <arex/directory_size_scanner.hpp>
 #include <arex/file_previewer.hpp>
 #include <arex/kernels/keyboard_kernel.hpp>
@@ -21,6 +22,11 @@ enum class MenuEventType : std::uint8_t {
     Exit,
     OpenFileActions,
     OpenDirectoryActions,
+    OpenTerminalInput,
+    OpenNewFileInput,
+    OpenNewDirectoryInput,
+    OpenDeleteFileInput,
+    OpenDeleteDirectoryInput,
     CloseActions,
     OpenOptions,
     CloseOptions
@@ -58,6 +64,7 @@ public:
     [[nodiscard]] RenderState& render_state() noexcept;
     [[nodiscard]] std::size_t& selected_index() noexcept;
     [[nodiscard]] OptionsState& options_state() noexcept;
+    [[nodiscard]] FsManager& fs_manager() noexcept;
 
 private:
     void update_render_menu();
@@ -72,6 +79,7 @@ private:
     void apply_directory_size_events(
         std::span<const DirectorySizeEvent> events
     );
+    void recalculate_size_viewer_metrics() noexcept;
     [[nodiscard]] std::uint32_t directory_id_for_path(
         const std::filesystem::path& path
     );
@@ -80,6 +88,7 @@ private:
         std::uint32_t directory_id
     );
 
+    FsManager _fs_manager;
     TerminalCanvas _canvas;
     kernels::KeyboardKernel _keyboard_kernel;
     DirectoryScanner _scanner;
@@ -104,6 +113,7 @@ private:
     bool _directory_size_menu_changed{false};
     bool _directory_size_cache_initialized{false};
     std::size_t _selected_index{0};
+    std::vector<std::string> _return_selection_names;
     bool _running{true};
 };
 

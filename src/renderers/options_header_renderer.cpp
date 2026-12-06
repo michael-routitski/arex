@@ -78,10 +78,11 @@ std::size_t OptionsHeaderRenderer::render(
         "[1] Size",
         "[2] Depth",
         "[3] Count",
-        "[4] Attr",
-        "[5] Created",
-        "[6] Modified",
-        "[7] Preview"
+        "[4] LOC Count",
+        "[5] Attr",
+        "[6] Created",
+        "[7] Modified",
+        "[8] Preview"
     };
 
     kernels::TerminalLine line{

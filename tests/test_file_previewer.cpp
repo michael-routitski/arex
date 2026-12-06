@@ -1,4 +1,5 @@
 #include <arex/file_previewer.hpp>
+#include <arex/fs_manager.hpp>
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -12,7 +13,8 @@ int main() {
         }
     }
 
-    arex::FilePreviewer previewer(5, 1024);
+    arex::FsManager fs_manager;
+    arex::FilePreviewer previewer(fs_manager, 5, 1024);
     std::vector<char> buffer;
     arex::PreviewResult result;
 

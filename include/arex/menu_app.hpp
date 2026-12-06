@@ -11,6 +11,7 @@ enum class MenuMode : std::uint8_t {
     Navigation = 0,
     FileActions,
     DirectoryActions,
+    TerminalInput,
     Options
 };
 
@@ -26,6 +27,9 @@ private:
     MenuActions _actions;
     MenuOptions _options;
     MenuMode _mode{MenuMode::Navigation};
+    MenuMode _terminal_input_return_mode{
+        MenuMode::Navigation
+    };
 };
 
 } // namespace arex

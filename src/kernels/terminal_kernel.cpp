@@ -1,7 +1,9 @@
 #include <arex/kernels/terminal_kernel.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <cstring>
+#include <system_error>
 
 #if defined(_WIN32)
     #include <io.h>
@@ -25,9 +27,11 @@ TerminalKernel::TerminalKernel(
 ) noexcept
     : _output_buffer(std::move(other._output_buffer)),
       _output_size(other._output_size),
-      _in_alternate_screen(other._in_alternate_screen) {
+      _in_alternate_screen(other._in_alternate_screen),
+      _cursor_visible(other._cursor_visible) {
     other._output_size = 0;
     other._in_alternate_screen = false;
+    other._cursor_visible = true;
 }
 
 TerminalKernel& TerminalKernel::operator=(
@@ -40,8 +44,10 @@ TerminalKernel& TerminalKernel::operator=(
         _output_buffer = std::move(other._output_buffer);
         _output_size = other._output_size;
         _in_alternate_screen = other._in_alternate_screen;
+        _cursor_visible = other._cursor_visible;
         other._output_size = 0;
         other._in_alternate_screen = false;
+        other._cursor_visible = true;
     }
     return *this;
 }
@@ -116,6 +122,21 @@ void TerminalKernel::append_segment(
     if (effective_background == TerminalBackground::DarkGrey) {
         append_output(
             terminal_constants::ANSI_DARK_GREY_BACKGROUND
+        );
+    } else if (effective_background ==
+               TerminalBackground::DarkBlue) {
+        append_output(
+            terminal_constants::ANSI_DARK_BLUE_BACKGROUND
+        );
+    } else if (effective_background ==
+               TerminalBackground::DarkRed) {
+        append_output(
+            terminal_constants::ANSI_DARK_RED_BACKGROUND
+        );
+    } else if (effective_background ==
+               TerminalBackground::Orange) {
+        append_output(
+            terminal_constants::ANSI_ORANGE_BACKGROUND
         );
     }
 
@@ -344,6 +365,48 @@ void TerminalKernel::flush_output() {
     _output_size = 0;
 }
 
+void TerminalKernel::append_cursor_position(
+    std::size_t row,
+    std::size_t column
+) {
+    std::array<char, 16> row_text{};
+    std::array<char, 16> column_text{};
+    const auto row_result =
+        std::to_chars(
+            row_text.data(),
+            row_text.data() + row_text.size(),
+            row + 1
+        );
+    if (row_result.ec != std::errc{}) {
+        return;
+    }
+    const auto column_result =
+        std::to_chars(
+            column_text.data(),
+            column_text.data() + column_text.size(),
+            column + 1
+        );
+    if (column_result.ec != std::errc{}) {
+        return;
+    }
+
+    append_output(terminal_constants::ANSI_CURSOR_POSITION);
+    append_output(
+        row_text.data(),
+        static_cast<std::size_t>(
+            row_result.ptr - row_text.data()
+        )
+    );
+    append_output(";");
+    append_output(
+        column_text.data(),
+        static_cast<std::size_t>(
+            column_result.ptr - column_text.data()
+        )
+    );
+    append_output("H");
+}
+
 void TerminalKernel::enter_alternate_screen() {
     if (!_in_alternate_screen) {
         append_output(
@@ -354,6 +417,7 @@ void TerminalKernel::enter_alternate_screen() {
         );
         flush_output();
         _in_alternate_screen = true;
+        _cursor_visible = false;
     }
 }
 
@@ -367,6 +431,7 @@ void TerminalKernel::leave_alternate_screen() {
         );
         flush_output();
         _in_alternate_screen = false;
+        _cursor_visible = true;
     }
 }
 
@@ -392,13 +457,26 @@ void TerminalKernel::write_frame(
     std::span<const TerminalLine> lines,
     std::size_t terminal_cols
 ) {
-    (void)terminal_cols;
+    bool has_cursor = false;
+    std::size_t cursor_row = 0;
+    std::size_t cursor_column = 0;
     append_output(terminal_constants::ANSI_CURSOR_HOME);
 
     for (std::size_t line_index = 0;
          line_index < lines.size();
          ++line_index) {
         const TerminalLine& line = lines[line_index];
+        if (line.cursor) {
+            has_cursor = true;
+            cursor_row = line_index;
+            cursor_column =
+                std::min(
+                    line.cursor_column,
+                    terminal_cols == 0
+                        ? std::size_t{0}
+                        : terminal_cols - 1
+                );
+        }
         if (line.segment_count == 0) {
             append_output(terminal_constants::ANSI_CLEAR_LINE);
             append_output(terminal_constants::ANSI_RESET);
@@ -425,6 +503,19 @@ void TerminalKernel::write_frame(
     }
 
     append_output(terminal_constants::ANSI_CLEAR_FROM_CURSOR);
+    if (has_cursor) {
+        append_cursor_position(
+            cursor_row,
+            cursor_column
+        );
+        if (!_cursor_visible) {
+            append_output(terminal_constants::ANSI_SHOW_CURSOR);
+            _cursor_visible = true;
+        }
+    } else if (_cursor_visible && _in_alternate_screen) {
+        append_output(terminal_constants::ANSI_HIDE_CURSOR);
+        _cursor_visible = false;
+    }
     flush_output();
 }
 

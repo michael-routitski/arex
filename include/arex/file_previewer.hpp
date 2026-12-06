@@ -8,6 +8,8 @@
 
 namespace arex {
 
+class FsManager;
+
 inline constexpr std::size_t file_previewer_default_max_lines = 16;
 inline constexpr std::size_t file_previewer_default_max_bytes = 16384;
 inline constexpr std::size_t file_previewer_binary_sample_size = 512;
@@ -23,6 +25,7 @@ struct PreviewResult {
 class FilePreviewer {
 public:
     explicit FilePreviewer(
+        FsManager& fs_manager,
         std::size_t max_lines =
             file_previewer_default_max_lines,
         std::size_t max_bytes =
@@ -55,6 +58,7 @@ private:
     std::size_t _max_bytes{
         file_previewer_default_max_bytes
     };
+    FsManager* _fs_manager{nullptr};
 };
 
 } // namespace arex

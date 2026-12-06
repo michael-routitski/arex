@@ -15,10 +15,10 @@ int main() {
     options.open();
     assert(render_state.options_menu_visible);
     assert(render_state.status_message.empty());
-    assert(render_state.options_item_count == 7);
+    assert(render_state.options_item_count == 8);
     assert(render_state.selected_index == 0);
     assert(render_state.options_items[0].enabled);
-    assert(render_state.options_items[6].enabled);
+    assert(render_state.options_items[7].enabled);
 
     const arex::MenuEvent toggle_event =
         options.handle_key(arex::kernels::KeyCode::Right);
@@ -26,7 +26,7 @@ int main() {
     assert(!state.is_enabled(arex::OptionIndex::Size));
     assert(!render_state.options_items[0].enabled);
 
-    (void)options.handle_key(arex::kernels::KeyCode::Seven);
+    (void)options.handle_key(arex::kernels::KeyCode::Eight);
     assert(!state.is_enabled(arex::OptionIndex::Preview));
 
     (void)options.handle_key(arex::kernels::KeyCode::Down);

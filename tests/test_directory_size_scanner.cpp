@@ -1,4 +1,6 @@
 #include <arex/directory_size_scanner.hpp>
+#include <arex/fs_manager.hpp>
+#include <arex/settings.hpp>
 
 #include <cassert>
 #include <chrono>
@@ -48,6 +50,11 @@ int main() {
     write_file(root / "root.bin", "12345");
     write_file(nested / "child.bin", "abcdefgh");
     write_file(deep / "deep.bin", "xy");
+    write_file(root / "root.cpp", "a\n\n// b\n");
+    write_file(nested / "child.cpp", "x\ny\n");
+    write_file(deep / "deep.cpp", "z\n");
+
+    arex::settings().set_loc_scan_include_comments_check(false);
 
     std::error_code symlink_error;
     std::filesystem::create_symlink(
@@ -56,7 +63,8 @@ int main() {
         symlink_error
     );
 
-    arex::DirectorySizeScanner scanner(4);
+    arex::FsManager fs_manager;
+    arex::DirectorySizeScanner scanner(fs_manager, 4);
     std::vector<arex::DirectorySizeEvent> events;
     std::thread::id poll_thread_id{};
 
@@ -101,6 +109,7 @@ int main() {
     std::uint32_t nested_depth = 0;
     std::uint32_t nested_subdirectories = 0;
     std::uint32_t nested_files = 0;
+    std::uint64_t nested_loc = 0;
     std::uint64_t root_size = 0;
     std::uint32_t root_depth = 0;
     std::uint32_t root_subdirectories = 0;
@@ -110,6 +119,8 @@ int main() {
     std::uint32_t deep_depth = 0;
     std::uint32_t deep_subdirectories = 0;
     std::uint32_t deep_files = 0;
+    std::uint64_t deep_loc = 0;
+    std::uint64_t root_loc = 0;
     for (const arex::DirectorySizeEvent& event : events) {
         if (event.scan_id != scan_id) {
             continue;
@@ -121,6 +132,7 @@ int main() {
             nested_depth = event.max_depth;
             nested_subdirectories = event.subdirectory_count;
             nested_files = event.file_count;
+            nested_loc = event.loc_count;
             nested_event_seen = true;
         }
         if (event.type ==
@@ -130,6 +142,7 @@ int main() {
             deep_depth = event.max_depth;
             deep_subdirectories = event.subdirectory_count;
             deep_files = event.file_count;
+            deep_loc = event.loc_count;
         }
         if (event.type ==
             arex::DirectorySizeEventType::Complete) {
@@ -137,21 +150,25 @@ int main() {
             root_depth = event.max_depth;
             root_subdirectories = event.subdirectory_count;
             root_files = event.file_count;
+            root_loc = event.loc_count;
         }
     }
     assert(nested_event_seen);
     assert(deep_event_seen);
-    assert(nested_size == 10);
+    assert(nested_size == 16);
     assert(nested_depth == 1);
     assert(nested_subdirectories == 1);
-    assert(nested_files == 2);
+    assert(nested_files == 4);
     assert(deep_depth == 0);
     assert(deep_subdirectories == 0);
-    assert(deep_files == 1);
-    assert(root_size == 15);
+    assert(deep_files == 2);
+    assert(nested_loc == 3);
+    assert(deep_loc == 1);
+    assert(root_loc == 5);
+    assert(root_size == 29);
     assert(root_depth == 2);
     assert(root_subdirectories == 2);
-    assert(root_files == 3);
+    assert(root_files == 6);
 
     const arex::DirectorySizeScanId abort_scan =
         scanner.start(

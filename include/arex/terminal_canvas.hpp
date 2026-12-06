@@ -9,6 +9,8 @@
 #include <arex/renderers/menu_renderer.hpp>
 #include <arex/renderers/options_renderer.hpp>
 #include <arex/renderers/preview_renderer.hpp>
+#include <arex/renderers/size_viewer_renderer.hpp>
+#include <arex/renderers/terminal_input_renderer.hpp>
 #include <arex/terminal_line_buffer.hpp>
 #include <arex/terminal_constants.hpp>
 #include <arex/options_state.hpp>
@@ -43,6 +45,16 @@ struct MenuItem {
     ItemKind kind{ItemKind::File};
     std::uintmax_t file_size{0};
     bool file_size_visible{false};
+    std::uint64_t file_loc_count{0};
+    bool file_loc_count_visible{false};
+    std::uint8_t file_size_percentage{0};
+    std::uint8_t file_loc_percentage{0};
+    SizeViewerRank file_size_rank{
+        SizeViewerRank::Normal
+    };
+    SizeViewerRank file_loc_rank{
+        SizeViewerRank::Normal
+    };
     DirectorySizeStatus directory_size_status{
         DirectorySizeStatus::None
     };
@@ -56,6 +68,18 @@ struct MenuItem {
     };
     std::uint32_t directory_subdirectory_count{0};
     std::uint32_t directory_file_count{0};
+    DirectorySizeStatus directory_loc_status{
+        DirectorySizeStatus::None
+    };
+    std::uint64_t directory_loc_count{0};
+    std::uint8_t directory_size_percentage{0};
+    std::uint8_t directory_loc_percentage{0};
+    SizeViewerRank directory_size_rank{
+        SizeViewerRank::Normal
+    };
+    SizeViewerRank directory_loc_rank{
+        SizeViewerRank::Normal
+    };
     std::array<char, terminal_constants::ATTRIBUTE_TEXT_CAPACITY>
         attributes{};
     std::array<char, terminal_constants::TIMESTAMP_TEXT_CAPACITY>
@@ -90,6 +114,7 @@ struct RenderState {
     bool menu_viewport_start_override{false};
     std::string current_path;
     std::string status_message;
+    bool terminal_input_visible{false};
     std::size_t longest_name{0};
     std::size_t name_column_start{
         terminal_constants::PREFIX_MARKER_WIDTH
@@ -102,6 +127,15 @@ struct RenderState {
         terminal_constants::TIMESTAMP_COLUMN_SPACING +
         terminal_constants::TIMESTAMP_COLUMN_SPACING
     };
+    std::size_t loc_column_start{
+        terminal_constants::PREFIX_MARKER_WIDTH +
+        terminal_constants::MINIMUM_NAME_WIDTH +
+        terminal_constants::NAME_METADATA_GAP +
+        terminal_constants::ATTRIBUTE_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING +
+        terminal_constants::TIMESTAMP_COLUMN_SPACING +
+        terminal_constants::VALUE_COLUMN_WIDTH
+    };
     std::size_t depth_column_start{
         terminal_constants::PREFIX_MARKER_WIDTH +
         terminal_constants::MINIMUM_NAME_WIDTH +
@@ -109,7 +143,8 @@ struct RenderState {
         terminal_constants::ATTRIBUTE_COLUMN_SPACING +
         terminal_constants::TIMESTAMP_COLUMN_SPACING +
         terminal_constants::TIMESTAMP_COLUMN_SPACING +
-        terminal_constants::TABLE_COLUMN_WIDTH
+        terminal_constants::VALUE_COLUMN_WIDTH +
+        terminal_constants::VALUE_COLUMN_WIDTH
     };
     std::size_t dirs_column_start{
         terminal_constants::PREFIX_MARKER_WIDTH +
@@ -118,7 +153,8 @@ struct RenderState {
         terminal_constants::ATTRIBUTE_COLUMN_SPACING +
         terminal_constants::TIMESTAMP_COLUMN_SPACING +
         terminal_constants::TIMESTAMP_COLUMN_SPACING +
-        terminal_constants::TABLE_COLUMN_WIDTH +
+        terminal_constants::VALUE_COLUMN_WIDTH +
+        terminal_constants::VALUE_COLUMN_WIDTH +
         terminal_constants::TABLE_COLUMN_WIDTH
     };
     std::size_t files_column_start{
@@ -128,7 +164,8 @@ struct RenderState {
         terminal_constants::ATTRIBUTE_COLUMN_SPACING +
         terminal_constants::TIMESTAMP_COLUMN_SPACING +
         terminal_constants::TIMESTAMP_COLUMN_SPACING +
-        terminal_constants::TABLE_COLUMN_WIDTH +
+        terminal_constants::VALUE_COLUMN_WIDTH +
+        terminal_constants::VALUE_COLUMN_WIDTH +
         terminal_constants::TABLE_COLUMN_WIDTH +
         terminal_constants::TABLE_COLUMN_WIDTH
     };
@@ -149,6 +186,7 @@ struct TerminalLayout {
     std::size_t preview_rows{0};
     std::size_t menu_rows{0};
     std::size_t status_rows{0};
+    std::size_t terminal_input_rows{0};
 };
 
 class TerminalCanvas {
@@ -170,6 +208,7 @@ public:
 
     /// Renders state with automatic menu scrolling bounded to current terminal height.
     void render(RenderState& state);
+    [[nodiscard]] TerminalInputRenderer& terminal_input_renderer() noexcept;
     [[nodiscard]] TerminalLayout calculate_layout(
         const RenderState& state
     ) const noexcept;
@@ -185,6 +224,7 @@ private:
     PreviewHeaderRenderer _preview_header_renderer;
     PreviewRenderer _preview_renderer;
     MenuRenderer _menu_renderer;
+    TerminalInputRenderer _terminal_input_renderer;
     OptionsRenderer _options_renderer;
 };
 

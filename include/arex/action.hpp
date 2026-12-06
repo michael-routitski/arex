@@ -2,6 +2,7 @@
 #define AREX_ACTION_HPP
 
 #include <arex/directory_scanner.hpp>
+#include <arex/fs_manager.hpp>
 #include <arex/kernels/keyboard_kernel.hpp>
 #include <arex/terminal_canvas.hpp>
 
@@ -11,6 +12,8 @@
 #include <vector>
 
 namespace arex {
+
+class TerminalInputRenderer;
 
 struct ActionClipboard {
     std::filesystem::path source_path;
@@ -27,6 +30,8 @@ struct ActionContext {
     DirectoryScanner& scanner;
     std::vector<DirectoryItem>& scanned_items;
     RenderState& render_state;
+    TerminalInputRenderer& terminal_input_renderer;
+    FsManager& fs_manager;
 };
 
 enum class ActionExecution : std::uint8_t {

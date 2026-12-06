@@ -9,6 +9,8 @@
 
 namespace arex {
 
+class FsManager;
+
 inline constexpr std::uint32_t
     directory_size_scanner_default_worker_count = 8;
 inline constexpr std::size_t
@@ -48,6 +50,7 @@ struct DirectorySizeEvent {
     std::uint32_t max_depth{0};
     std::uint32_t subdirectory_count{0};
     std::uint32_t file_count{0};
+    std::uint64_t loc_count{0};
 };
 
 struct DirectoryMetadataCache {
@@ -55,6 +58,7 @@ struct DirectoryMetadataCache {
     std::uint32_t max_depth{0};
     std::uint32_t subdirectory_count{0};
     std::uint32_t file_count{0};
+    std::uint64_t loc_count{0};
     std::uint8_t ready{0};
 };
 
@@ -64,6 +68,7 @@ using DirectorySizeCallback =
 class DirectorySizeScanner {
 public:
     explicit DirectorySizeScanner(
+        FsManager& fs_manager,
         std::uint32_t worker_count =
             directory_size_scanner_default_worker_count
     );

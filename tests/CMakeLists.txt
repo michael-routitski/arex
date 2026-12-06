@@ -1,4 +1,5 @@
 set(TEST_FILES
+    test_settings.cpp
     test_options_state.cpp
     test_file_previewer.cpp
     test_directory_scanner.cpp

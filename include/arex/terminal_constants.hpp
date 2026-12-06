@@ -19,8 +19,8 @@ inline constexpr std::string_view ERROR_LABEL = "[ERROR] ";
 inline constexpr std::string_view WARNING_LABEL = "[WARNING] ";
 inline constexpr std::string_view LOCATION_LABEL = "[Current DIR] ";
 inline constexpr std::string_view OPTIONS_HEADER_TEXT =
-    "[1] Size  [2] Depth  [3] Count  [4] Attr  "
-    "[5] Created  [6] Modified  [7] Preview";
+    "[1] Size  [2] Depth  [3] Count  [4] LOC Count  [5] Attr  "
+    "[6] Created  [7] Modified  [8] Preview";
 inline constexpr std::string_view PREVIEW_PREFIX = "│ ";
 inline constexpr std::string_view INFO_PREFIX = " -- ";
 inline constexpr std::string_view SELECTED_PREFIX = " > ";
@@ -43,13 +43,17 @@ inline constexpr std::size_t MINIMUM_NAME_WIDTH = 4;
 inline constexpr std::size_t NAME_METADATA_GAP = 2;
 inline constexpr std::size_t FIXED_COLUMN_GAP = 2;
 inline constexpr std::size_t TABLE_COLUMN_WIDTH = 8;
+inline constexpr std::size_t SIZE_VIEWER_INNER_WIDTH = 16;
+inline constexpr std::size_t SIZE_VIEWER_WIDTH = 20;
+inline constexpr std::size_t VALUE_COLUMN_WIDTH =
+    SIZE_VIEWER_WIDTH;
 inline constexpr std::size_t ATTRIBUTE_COLUMN_WIDTH = 10;
 inline constexpr std::size_t ATTRIBUTE_COLUMN_SPACING = 12;
 inline constexpr std::size_t TIMESTAMP_COLUMN_WIDTH = 16;
 inline constexpr std::size_t TIMESTAMP_COLUMN_SPACING = 18;
 inline constexpr std::size_t ATTRIBUTE_TEXT_CAPACITY = 11;
 inline constexpr std::size_t TIMESTAMP_TEXT_CAPACITY = 17;
-inline constexpr std::size_t VARIABLE_METADATA_COLUMN_COUNT = 4;
+inline constexpr std::size_t VARIABLE_METADATA_COLUMN_COUNT = 5;
 inline constexpr std::size_t MENU_EDGE_DISTANCE = 3;
 inline constexpr std::size_t MENU_DIMMED_BOUNDARY_ROWS = 2;
 inline constexpr std::size_t ROOT_ACTION_ROW_COUNT = 2;
