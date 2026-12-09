@@ -50,6 +50,16 @@ int main() {
     }
 
     arex::FsManager fs_manager;
+    std::vector<arex::kernels::FsEntry> basic_entries;
+    assert(fs_manager.enumerate_directory_basic(
+               temp,
+               basic_entries
+           ));
+    for (const arex::kernels::FsEntry& entry : basic_entries) {
+        assert(entry.attributes[0] == '\0');
+        assert(entry.created_text[0] == '\0');
+        assert(entry.modified_text[0] == '\0');
+    }
     arex::DirectoryScanner scanner(fs_manager);
     arex::settings().set_loc_scan_include_comments_check(false);
     std::vector<arex::DirectoryItem> items;

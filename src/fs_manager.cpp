@@ -152,6 +152,7 @@ bool line_has_code(
 
 } // namespace
 
+
 bool FsManager::exists(
     const std::filesystem::path& path,
     std::error_code& ec
@@ -180,6 +181,13 @@ bool FsManager::enumerate_directory(
     return _kernel.enumerate_directory(path, entries);
 }
 
+bool FsManager::enumerate_directory_basic(
+    const std::filesystem::path& path,
+    std::vector<kernels::FsEntry>& entries
+) const {
+    return _kernel.enumerate_directory_basic(path, entries);
+}
+
 bool FsManager::scan_directory(
     const std::filesystem::path& path,
     std::vector<DirectoryItem>& items
@@ -191,6 +199,7 @@ bool FsManager::scan_directory(
 
     items.clear();
     items.reserve(entries.size());
+    std::vector<char> loc_bytes;
     std::size_t longest_name = 0;
     for (const kernels::FsEntry& entry : entries) {
         DirectoryItem item;
@@ -199,7 +208,11 @@ bool FsManager::scan_directory(
         item.loc_count =
             entry.type == kernels::FsEntryType::Regular &&
             settings().matches_loc_extension(entry.name)
-                ? count_loc_file(path / entry.name, entry.name)
+                ? count_loc_file(
+                      path / entry.name,
+                      entry.name,
+                      loc_bytes
+                  )
                 : 0;
         switch (entry.type) {
             case kernels::FsEntryType::Directory:
@@ -377,10 +390,18 @@ std::uint64_t FsManager::count_loc_file(
     const std::filesystem::path& path,
     std::string_view name
 ) const {
+    std::vector<char> bytes;
+    return count_loc_file(path, name, bytes);
+}
+
+std::uint64_t FsManager::count_loc_file(
+    const std::filesystem::path& path,
+    std::string_view name,
+    std::vector<char>& bytes
+) const {
     if (!settings().matches_loc_extension(name)) {
         return 0;
     }
-    std::vector<char> bytes;
     if (!_kernel.read_file(path, bytes)) {
         return 0;
     }

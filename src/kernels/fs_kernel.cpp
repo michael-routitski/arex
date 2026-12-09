@@ -1,11 +1,12 @@
 #include <arex/kernels/fs_kernel.hpp>
 
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <fstream>
-#include <iterator>
+#include <limits>
 #include <string>
 
 #if defined(_WIN32)
@@ -27,58 +28,16 @@ namespace {
 void format_timestamp(
     std::int64_t seconds,
     std::array<char, fs_timestamp_text_capacity>& out
-) noexcept {
-    out.fill('\0');
-    if (seconds <= 0) {
-        return;
-    }
-#if !defined(_WIN32)
-    const std::time_t time_value =
-        static_cast<std::time_t>(seconds);
-    std::tm local{};
-    if (::localtime_r(&time_value, &local) == nullptr) {
-        return;
-    }
-    (void)::strftime(
-        out.data(),
-        out.size(),
-        "%Y-%m-%d %H:%M",
-        &local
-    );
-#else
-    (void)seconds;
-#endif
-}
+) noexcept;
 
-} // namespace
-
-bool FsKernel::exists(
+bool enumerate_directory_impl(
     const std::filesystem::path& path,
-    std::error_code& ec
-) const {
-    return std::filesystem::exists(path, ec);
-}
-
-bool FsKernel::is_directory(
-    const std::filesystem::path& path,
-    std::error_code& ec
-) const {
-    return std::filesystem::is_directory(path, ec);
-}
-
-bool FsKernel::is_regular_file(
-    const std::filesystem::path& path,
-    std::error_code& ec
-) const {
-    return std::filesystem::is_regular_file(path, ec);
-}
-
-bool FsKernel::enumerate_directory(
-    const std::filesystem::path& path,
-    std::vector<FsEntry>& entries
-) const {
+    std::vector<FsEntry>& entries,
+    bool include_display_metadata
+) {
     entries.clear();
 #if defined(_WIN32)
+    (void)include_display_metadata;
     std::error_code ec;
     std::filesystem::directory_iterator iterator(
         path,
@@ -87,7 +46,8 @@ bool FsKernel::enumerate_directory(
     if (ec) {
         return false;
     }
-    for (; iterator != std::filesystem::directory_iterator{}; iterator.increment(ec)) {
+    for (; iterator != std::filesystem::directory_iterator{};
+         iterator.increment(ec)) {
         if (ec) {
             ec.clear();
             continue;
@@ -141,9 +101,6 @@ bool FsKernel::enumerate_directory(
 
         FsEntry fs_entry;
         fs_entry.name = name;
-        fs_entry.attributes.fill('\0');
-        fs_entry.created_text.fill('\0');
-        fs_entry.modified_text.fill('\0');
 
         struct stat stat_buffer{};
         if (::fstatat(
@@ -174,61 +131,63 @@ bool FsKernel::enumerate_directory(
             fs_entry.type = FsEntryType::Other;
         }
 
-        char type_character = '-';
-        if (S_ISDIR(stat_buffer.st_mode)) type_character = 'd';
-        else if (S_ISLNK(stat_buffer.st_mode)) type_character = 'l';
-        else if (S_ISCHR(stat_buffer.st_mode)) type_character = 'c';
-        else if (S_ISBLK(stat_buffer.st_mode)) type_character = 'b';
-        else if (S_ISFIFO(stat_buffer.st_mode)) type_character = 'p';
-        else if (S_ISSOCK(stat_buffer.st_mode)) type_character = 's';
-        fs_entry.attributes[0] = type_character;
-        fs_entry.attributes[1] =
-            (stat_buffer.st_mode & S_IRUSR) != 0 ? 'r' : '-';
-        fs_entry.attributes[2] =
-            (stat_buffer.st_mode & S_IWUSR) != 0 ? 'w' : '-';
-        fs_entry.attributes[3] =
-            (stat_buffer.st_mode & S_IXUSR) != 0 ? 'x' : '-';
-        fs_entry.attributes[4] =
-            (stat_buffer.st_mode & S_IRGRP) != 0 ? 'r' : '-';
-        fs_entry.attributes[5] =
-            (stat_buffer.st_mode & S_IWGRP) != 0 ? 'w' : '-';
-        fs_entry.attributes[6] =
-            (stat_buffer.st_mode & S_IXGRP) != 0 ? 'x' : '-';
-        fs_entry.attributes[7] =
-            (stat_buffer.st_mode & S_IROTH) != 0 ? 'r' : '-';
-        fs_entry.attributes[8] =
-            (stat_buffer.st_mode & S_IWOTH) != 0 ? 'w' : '-';
-        fs_entry.attributes[9] =
-            (stat_buffer.st_mode & S_IXOTH) != 0 ? 'x' : '-';
-        fs_entry.attributes[10] = '\0';
+        if (include_display_metadata) {
+            char type_character = '-';
+            if (S_ISDIR(stat_buffer.st_mode)) type_character = 'd';
+            else if (S_ISLNK(stat_buffer.st_mode)) type_character = 'l';
+            else if (S_ISCHR(stat_buffer.st_mode)) type_character = 'c';
+            else if (S_ISBLK(stat_buffer.st_mode)) type_character = 'b';
+            else if (S_ISFIFO(stat_buffer.st_mode)) type_character = 'p';
+            else if (S_ISSOCK(stat_buffer.st_mode)) type_character = 's';
+            fs_entry.attributes[0] = type_character;
+            fs_entry.attributes[1] =
+                (stat_buffer.st_mode & S_IRUSR) != 0 ? 'r' : '-';
+            fs_entry.attributes[2] =
+                (stat_buffer.st_mode & S_IWUSR) != 0 ? 'w' : '-';
+            fs_entry.attributes[3] =
+                (stat_buffer.st_mode & S_IXUSR) != 0 ? 'x' : '-';
+            fs_entry.attributes[4] =
+                (stat_buffer.st_mode & S_IRGRP) != 0 ? 'r' : '-';
+            fs_entry.attributes[5] =
+                (stat_buffer.st_mode & S_IWGRP) != 0 ? 'w' : '-';
+            fs_entry.attributes[6] =
+                (stat_buffer.st_mode & S_IXGRP) != 0 ? 'x' : '-';
+            fs_entry.attributes[7] =
+                (stat_buffer.st_mode & S_IROTH) != 0 ? 'r' : '-';
+            fs_entry.attributes[8] =
+                (stat_buffer.st_mode & S_IWOTH) != 0 ? 'w' : '-';
+            fs_entry.attributes[9] =
+                (stat_buffer.st_mode & S_IXOTH) != 0 ? 'x' : '-';
+            fs_entry.attributes[10] = '\0';
 
-        std::int64_t created_seconds =
-            static_cast<std::int64_t>(stat_buffer.st_ctime);
+            std::int64_t created_seconds =
+                static_cast<std::int64_t>(stat_buffer.st_ctime);
 #if defined(__linux__)
-        struct statx statx_buffer{};
-        if (::statx(
-                directory_fd,
-                name,
-                AT_SYMLINK_NOFOLLOW,
-                STATX_BTIME,
-                &statx_buffer
-            ) == 0 &&
-            (statx_buffer.stx_mask & STATX_BTIME) != 0 &&
-            statx_buffer.stx_btime.tv_sec >= 0) {
-            created_seconds =
-                static_cast<std::int64_t>(
-                    statx_buffer.stx_btime.tv_sec
-                );
-        }
+            struct statx statx_buffer{};
+            if (::statx(
+                    directory_fd,
+                    name,
+                    AT_SYMLINK_NOFOLLOW,
+                    STATX_BTIME,
+                    &statx_buffer
+                ) == 0 &&
+                (statx_buffer.stx_mask & STATX_BTIME) != 0 &&
+                statx_buffer.stx_btime.tv_sec >= 0) {
+                created_seconds =
+                    static_cast<std::int64_t>(
+                        statx_buffer.stx_btime.tv_sec
+                    );
+            }
 #endif
-        format_timestamp(
-            created_seconds,
-            fs_entry.created_text
-        );
-        format_timestamp(
-            static_cast<std::int64_t>(stat_buffer.st_mtime),
-            fs_entry.modified_text
-        );
+            format_timestamp(
+                created_seconds,
+                fs_entry.created_text
+            );
+            format_timestamp(
+                static_cast<std::int64_t>(stat_buffer.st_mtime),
+                fs_entry.modified_text
+            );
+        }
         entries.push_back(std::move(fs_entry));
     }
     ::closedir(directory);
@@ -236,19 +195,79 @@ bool FsKernel::enumerate_directory(
 #endif
 }
 
+void format_timestamp(
+    std::int64_t seconds,
+    std::array<char, fs_timestamp_text_capacity>& out
+) noexcept {
+    out.fill('\0');
+    if (seconds <= 0) {
+        return;
+    }
+#if !defined(_WIN32)
+    const std::time_t time_value =
+        static_cast<std::time_t>(seconds);
+    std::tm local{};
+    if (::localtime_r(&time_value, &local) == nullptr) {
+        return;
+    }
+    (void)::strftime(
+        out.data(),
+        out.size(),
+        "%Y-%m-%d %H:%M",
+        &local
+    );
+#else
+    (void)seconds;
+#endif
+}
+
+} // namespace
+
+
+bool FsKernel::exists(
+    const std::filesystem::path& path,
+    std::error_code& ec
+) const {
+    return std::filesystem::exists(path, ec);
+}
+
+bool FsKernel::is_directory(
+    const std::filesystem::path& path,
+    std::error_code& ec
+) const {
+    return std::filesystem::is_directory(path, ec);
+}
+
+bool FsKernel::is_regular_file(
+    const std::filesystem::path& path,
+    std::error_code& ec
+) const {
+    return std::filesystem::is_regular_file(path, ec);
+}
+
+bool FsKernel::enumerate_directory(
+    const std::filesystem::path& path,
+    std::vector<FsEntry>& entries
+) const {
+    return enumerate_directory_impl(path, entries, true);
+}
+
+bool FsKernel::enumerate_directory_basic(
+    const std::filesystem::path& path,
+    std::vector<FsEntry>& entries
+) const {
+    return enumerate_directory_impl(path, entries, false);
+}
+
 bool FsKernel::read_file(
     const std::filesystem::path& path,
     std::vector<char>& bytes
 ) const {
-    std::ifstream input(path, std::ios::binary);
-    if (!input) {
-        return false;
-    }
-    bytes.assign(
-        std::istreambuf_iterator<char>(input),
-        std::istreambuf_iterator<char>()
+    return read_file(
+        path,
+        std::numeric_limits<std::size_t>::max(),
+        bytes
     );
-    return !input.bad();
 }
 
 bool FsKernel::read_file(
@@ -270,27 +289,49 @@ bool FsKernel::read_file(
         bytes.clear();
         return false;
     }
-    const DWORD size =
-        static_cast<DWORD>(std::min(
-            max_bytes,
-            static_cast<std::size_t>(UINT32_MAX)
-        ));
-    bytes.resize(size);
-    DWORD bytes_read = 0;
-    const BOOL success =
-        ReadFile(
-            handle,
-            bytes.data(),
-            size,
-            &bytes_read,
-            nullptr
-        );
-    CloseHandle(handle);
-    if (!success) {
+    LARGE_INTEGER file_size{};
+    if (!GetFileSizeEx(handle, &file_size) ||
+        file_size.QuadPart < 0) {
+        CloseHandle(handle);
         bytes.clear();
         return false;
     }
-    bytes.resize(static_cast<std::size_t>(bytes_read));
+    const std::uint64_t available =
+        static_cast<std::uint64_t>(file_size.QuadPart);
+    const std::size_t size =
+        static_cast<std::size_t>(std::min<std::uint64_t>(
+            available,
+            max_bytes
+        ));
+    bytes.resize(size);
+    std::size_t offset = 0;
+    while (offset < size) {
+        const DWORD request_size =
+            static_cast<DWORD>(std::min(
+                size - offset,
+                static_cast<std::size_t>(
+                    std::numeric_limits<DWORD>::max()
+                )
+            ));
+        DWORD bytes_read = 0;
+        if (!ReadFile(
+                handle,
+                bytes.data() + offset,
+                request_size,
+                &bytes_read,
+                nullptr
+            )) {
+            CloseHandle(handle);
+            bytes.clear();
+            return false;
+        }
+        if (bytes_read == 0) {
+            break;
+        }
+        offset += static_cast<std::size_t>(bytes_read);
+    }
+    CloseHandle(handle);
+    bytes.resize(offset);
     return true;
 #else
     const int fd =
@@ -305,25 +346,54 @@ bool FsKernel::read_file(
         bytes.clear();
         return false;
     }
-    if (stat_buffer.st_size <= 0) {
+    if (stat_buffer.st_size < 0) {
         ::close(fd);
         bytes.clear();
-        return true;
+        return false;
     }
     const std::size_t size =
         std::min(
             max_bytes,
-            static_cast<std::size_t>(stat_buffer.st_size)
+            static_cast<std::uintmax_t>(
+                stat_buffer.st_size
+            ) >
+                std::numeric_limits<std::size_t>::max()
+                ? std::numeric_limits<std::size_t>::max()
+                : static_cast<std::size_t>(
+                      stat_buffer.st_size
+                  )
         );
     bytes.resize(size);
-    const ssize_t bytes_read =
-        ::read(fd, bytes.data(), size);
-    ::close(fd);
-    if (bytes_read < 0) {
-        bytes.clear();
-        return false;
+    std::size_t offset = 0;
+    while (offset < size) {
+        const std::size_t request_size =
+            std::min(
+                size - offset,
+                static_cast<std::size_t>(
+                    std::numeric_limits<ssize_t>::max()
+                )
+            );
+        const ssize_t bytes_read =
+            ::read(
+                fd,
+                bytes.data() + offset,
+                request_size
+            );
+        if (bytes_read < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            ::close(fd);
+            bytes.clear();
+            return false;
+        }
+        if (bytes_read == 0) {
+            break;
+        }
+        offset += static_cast<std::size_t>(bytes_read);
     }
-    bytes.resize(static_cast<std::size_t>(bytes_read));
+    ::close(fd);
+    bytes.resize(offset);
     return true;
 #endif
 }

@@ -46,6 +46,7 @@ struct DirectorySizeScanner::Implementation {
     struct WorkItem {
         DirectorySizeScanId scan_id{0};
         std::uint32_t node_index{NULL_INDEX};
+        bool include_loc{false};
     };
 
     struct LocalChild {
@@ -96,7 +97,8 @@ struct DirectorySizeScanner::Implementation {
 
     [[nodiscard]] DirectorySizeScanId start(
         const std::filesystem::path& root,
-        DirectorySizeCallback callback
+        DirectorySizeCallback callback,
+        bool include_loc
     ) {
         std::lock_guard lock(_mutex);
         abort_locked();
@@ -135,11 +137,13 @@ struct DirectorySizeScanner::Implementation {
         );
         _work_stack.push_back(WorkItem{
             .scan_id = _active_scan_id.load(),
-            .node_index = 0
+            .node_index = 0,
+            .include_loc = include_loc
         });
         _active_tasks = 1;
         _root_device = 0;
         _is_running = true;
+        _active_include_loc = include_loc;
 
         _condition.notify_all();
         return _active_scan_id.load();
@@ -162,6 +166,7 @@ struct DirectorySizeScanner::Implementation {
         _events.clear();
         _callback = {};
         _root_device = 0;
+        _active_include_loc = false;
     }
 
     void poll() {
@@ -272,7 +277,8 @@ private:
                 .max_depth = node.max_depth,
                 .subdirectory_count = node.subdirectory_count,
                 .file_count = node.file_count,
-                .loc_count = node.recursive_loc_count
+                .loc_count = node.recursive_loc_count,
+                .loc_ready = _active_include_loc
             });
             _is_running = false;
             _active_tasks = 0;
@@ -291,7 +297,8 @@ private:
             .max_depth = node.max_depth,
             .subdirectory_count = node.subdirectory_count,
             .file_count = node.file_count,
-            .loc_count = node.recursive_loc_count
+            .loc_count = node.recursive_loc_count,
+            .loc_ready = _active_include_loc
         });
 
         const std::uint32_t parent = node.parent;
@@ -367,6 +374,7 @@ private:
         );
         std::vector<LocalChild> local_children;
         std::vector<kernels::FsEntry> fs_entries;
+        std::vector<char> loc_bytes;
         local_children.reserve(
             directory_size_scanner_local_children_initial_capacity
         );
@@ -402,6 +410,7 @@ private:
                 );
             }
 
+            bool entries_ready = false;
             if (work.scan_id != _active_scan_id_load()) {
                 continue;
             }
@@ -418,14 +427,23 @@ private:
                     continue;
                 }
                 fs_entries.clear();
-                if (_fs_manager->enumerate_directory(
+                if (!_fs_manager->enumerate_directory_basic(
                         path_buffer,
                         fs_entries
-                    ) &&
-                    !fs_entries.empty()) {
-                    root_device =
-                        fs_entries.front().device;
+                    )) {
+                    std::lock_guard lock(_mutex);
+                    fail_scan_locked(work.scan_id);
+                    continue;
                 }
+                for (const kernels::FsEntry& fs_entry :
+                     fs_entries) {
+                    if (fs_entry.type !=
+                        kernels::FsEntryType::Unknown) {
+                        root_device = fs_entry.device;
+                        break;
+                    }
+                }
+                entries_ready = true;
                 std::lock_guard lock(_mutex);
                 if (work.scan_id != _active_scan_id.load() ||
                     !_is_running) {
@@ -444,19 +462,17 @@ private:
             local_names.clear();
             local_children.clear();
 
-            fs_entries.clear();
-            if (!_fs_manager->enumerate_directory(
-                    path_buffer,
-                    fs_entries
-                )) {
-                std::lock_guard lock(_mutex);
-                if (work.scan_id != _active_scan_id.load() ||
-                    !_is_running) {
-                    continue;
-                }
-                if (work.node_index == 0) {
-                    fail_scan_locked(work.scan_id);
-                } else {
+            if (!entries_ready) {
+                fs_entries.clear();
+                if (!_fs_manager->enumerate_directory_basic(
+                        path_buffer,
+                        fs_entries
+                    )) {
+                    std::lock_guard lock(_mutex);
+                    if (work.scan_id != _active_scan_id.load() ||
+                        !_is_running) {
+                        continue;
+                    }
                     DirNode& node =
                         _nodes[work.node_index];
                     node.direct_size = 0;
@@ -471,7 +487,10 @@ private:
                         work.node_index,
                         ancestor_scratch
                     );
+                    continue;
                 }
+            }
+            if (work.scan_id != _active_scan_id_load()) {
                 continue;
             }
             for (const kernels::FsEntry& fs_entry :
@@ -515,7 +534,8 @@ private:
                                 fs_entry.size
                             );
                     }
-                    if (settings().matches_loc_extension(name)) {
+                    if (work.include_loc &&
+                        settings().matches_loc_extension(name)) {
                         std::string full_path = path_buffer;
                         if (!full_path.empty() &&
                             full_path.back() != '/') {
@@ -525,7 +545,8 @@ private:
                         direct_loc_count +=
                             _fs_manager->count_loc_file(
                                 std::filesystem::path(full_path),
-                                name
+                                name,
+                                loc_bytes
                             );
                     }
                 }
@@ -589,7 +610,8 @@ private:
                         _nodes.push_back(child_node);
                         _work_stack.push_back(WorkItem{
                             .scan_id = work.scan_id,
-                            .node_index = child_index
+                            .node_index = child_index,
+                            .include_loc = work.include_loc
                         });
                     }
                     _condition.notify_all();
@@ -612,6 +634,7 @@ private:
     std::atomic<DirectorySizeScanId> _active_scan_id{0};
     std::uint32_t _active_tasks{0};
     dev_t _root_device{0};
+    bool _active_include_loc{false};
     bool _is_running{false};
     bool _shutting_down{false};
 
@@ -642,9 +665,14 @@ DirectorySizeScanner::~DirectorySizeScanner() = default;
 
 DirectorySizeScanId DirectorySizeScanner::start(
     const std::filesystem::path& root,
-    DirectorySizeCallback callback
+    DirectorySizeCallback callback,
+    bool include_loc
 ) {
-    return _implementation->start(root, std::move(callback));
+    return _implementation->start(
+        root,
+        std::move(callback),
+        include_loc
+    );
 }
 
 void DirectorySizeScanner::abort() noexcept {

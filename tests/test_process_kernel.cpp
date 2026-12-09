@@ -28,6 +28,26 @@ int main() {
     std::filesystem::remove(dummy_file);
 
     assert(success && "ProcessKernel execution failed");
+    const bool missing_probe =
+        arex::kernels::ProcessKernel::probe_help(
+            "arex-definitely-missing-editor",
+            "--help"
+        );
+    assert(!missing_probe);
+#if defined(_WIN32)
+    const bool known_probe =
+        arex::kernels::ProcessKernel::probe_help(
+            "cmd.exe",
+            "/?"
+        );
+#else
+    const bool known_probe =
+        arex::kernels::ProcessKernel::probe_help(
+            "cat",
+            "--help"
+        );
+#endif
+    assert(known_probe);
     std::cout << "[Test Passed] test_process_kernel\n";
     return 0;
 }

@@ -110,8 +110,10 @@ private:
     std::uint32_t _next_directory_id{1};
     DirectorySizeScanId _directory_size_scan_id{0};
     bool _directory_size_complete{false};
+    bool _directory_loc_complete{false};
     bool _directory_size_menu_changed{false};
     bool _directory_size_cache_initialized{false};
+    bool _directory_scan_includes_loc{false};
     std::size_t _selected_index{0};
     std::vector<std::string> _return_selection_names;
     bool _running{true};

@@ -37,22 +37,26 @@ resolve_invoking_home() {
 INVOKING_HOME="$(resolve_invoking_home)"
 LOCAL_PATH="${INVOKING_HOME}/.local/bin/arex"
 
-if [[ -e "$LOCAL_PATH" || -L "$LOCAL_PATH" ]]; then
+
+if [[ -e "$LOCAL_PATH" || -L "$LOCAL_PATH" || -e "${LOCAL_PATH}-bin" || -L "${LOCAL_PATH}-bin" ]]; then
+  rm -f "${LOCAL_PATH}-bin"
   rm -f "$LOCAL_PATH"
   printf 'Removed local installation: %s\n' "$LOCAL_PATH"
 else
   printf 'No local installation found at %s\n' "$LOCAL_PATH"
 fi
 
-if [[ -e "$GLOBAL_PATH" || -L "$GLOBAL_PATH" ]]; then
+if [[ -e "$GLOBAL_PATH" || -L "$GLOBAL_PATH" || -e "${GLOBAL_PATH}-bin" || -L "${GLOBAL_PATH}-bin" ]]; then
   if [[ "$EUID" -eq 0 ]]; then
     rm -f "$GLOBAL_PATH"
+    rm -f "${GLOBAL_PATH}-bin"
   else
     if ! command -v sudo >/dev/null 2>&1; then
       printf 'Error: elevated permissions are required to remove %s.\n' "$GLOBAL_PATH" >&2
       exit 1
     fi
     sudo -A rm -f "$GLOBAL_PATH"
+    sudo -A rm -f "${GLOBAL_PATH}-bin"
   fi
   printf 'Removed global installation: %s\n' "$GLOBAL_PATH"
 else

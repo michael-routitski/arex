@@ -36,6 +36,10 @@ public:
         const std::filesystem::path& path,
         std::vector<kernels::FsEntry>& entries
     ) const;
+    [[nodiscard]] bool enumerate_directory_basic(
+        const std::filesystem::path& path,
+        std::vector<kernels::FsEntry>& entries
+    ) const;
 
     [[nodiscard]] bool is_valid_name(
         std::string_view name
@@ -86,6 +90,11 @@ public:
     [[nodiscard]] std::uint64_t count_loc_file(
         const std::filesystem::path& path,
         std::string_view name
+    ) const;
+    [[nodiscard]] std::uint64_t count_loc_file(
+        const std::filesystem::path& path,
+        std::string_view name,
+        std::vector<char>& bytes
     ) const;
 
     [[nodiscard]] std::filesystem::path current_path(

@@ -1,6 +1,7 @@
 #include <arex/menu_actions.hpp>
 
 #include "actions/cat.hpp"
+#include "actions/command.hpp"
 #include "actions/copy.hpp"
 #include "actions/copy_full.hpp"
 #include "actions/copy_relative.hpp"
@@ -16,6 +17,8 @@
 #include "actions/paste.hpp"
 #include "actions/tree.hpp"
 #include "actions/tree_directory.hpp"
+
+#include <arex/settings.hpp>
 
 #include <system_error>
 
@@ -120,6 +123,16 @@ void MenuActions::open_file(const std::filesystem::path& target) {
     _actions.push_back(make_default_action());
     _actions.push_back(make_more_action());
     _actions.push_back(make_less_action());
+    for (const AvailableEditor& editor :
+         settings().available_editors) {
+        _actions.push_back({
+            "Open with " + editor.display_name,
+            editor.executable,
+            {"{}"},
+            ActionExecution::Foreground,
+            execute_foreground_command
+        });
+    }
     _actions.push_back(make_new_file_action());
     _actions.push_back(make_new_directory_action());
     _actions.push_back(make_delete_file_action());

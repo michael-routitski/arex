@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace arex::kernels {
@@ -40,6 +41,10 @@ public:
     [[nodiscard]] static bool execute_foreground(
         const CommandConfig& config,
         const std::filesystem::path& target_path
+    );
+    [[nodiscard]] static bool probe_help(
+        std::string_view command,
+        std::string_view help_argument
     );
 };
 

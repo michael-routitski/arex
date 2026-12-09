@@ -1,5 +1,6 @@
 #include <arex/menu_actions.hpp>
 #include <arex/fs_manager.hpp>
+#include <arex/settings.hpp>
 
 #include <cassert>
 #include <filesystem>
@@ -28,6 +29,23 @@ int main() {
         std::filesystem::current_path() / "test-file.txt";
     actions.open_file(target);
     assert(navigator.render_state().menu_items.size() >= 8);
+    arex::settings().available_editors.clear();
+    arex::settings().available_editors.push_back(
+        arex::AvailableEditor{
+            .display_name = "Vim",
+            .executable = "vim"
+        }
+    );
+    actions.open_file(target);
+    bool saw_vim_action = false;
+    for (const arex::MenuItem& item :
+         navigator.render_state().menu_items) {
+        if (item.name == "Open with Vim") {
+            saw_vim_action = true;
+            break;
+        }
+    }
+    assert(saw_vim_action);
     arex::MenuEvent hotkey_event =
         actions.handle_key(arex::kernels::KeyCode::Insert);
     assert(hotkey_event.type ==

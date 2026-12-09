@@ -33,6 +33,27 @@ int main() {
     assert(settings.matches_loc_extension("main.cpp"));
     assert(!settings.matches_loc_extension("main.cpp.txt"));
 
+#if defined(_WIN32)
+    assert(!arex::windows_editor_candidates.empty());
+    assert(arex::windows_editor_candidates[0].executable ==
+           "notepad.exe");
+    assert(arex::windows_editor_candidates[1].executable ==
+           "notepad++.exe");
+#else
+    assert(!arex::linux_editor_candidates.empty());
+    assert(arex::linux_editor_candidates[0].executable == "vim");
+    assert(arex::linux_editor_candidates[1].executable == "nvim");
+#endif
+
+    settings.available_editors.clear();
+    settings.available_editors.push_back(
+        arex::AvailableEditor{
+            .display_name = "Vim",
+            .executable = "vim"
+        }
+    );
+    assert(settings.available_editors.size() == 1);
+
     settings.set_loc_scan_include_comments_check(false);
     arex::FsManager fs_manager;
     assert(fs_manager.count_loc_file(path, "main.cpp") == 6);

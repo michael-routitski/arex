@@ -44,6 +44,10 @@ add_library(arex_core STATIC
     src/directory_size_scanner.cpp
     src/size_formatter.cpp
     src/menu_navigator.cpp
+    src/menu_navigator_key_handler.cpp
+    src/menu_navigator_render.cpp
+    src/menu_navigator_preview.cpp
+    src/menu_navigator_directory_scan.cpp
     src/menu_actions.cpp
     src/menu_options.cpp
     src/menu_app.cpp

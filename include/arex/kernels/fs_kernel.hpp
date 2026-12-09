@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -47,6 +48,10 @@ public:
         std::error_code& ec
     ) const;
     [[nodiscard]] bool enumerate_directory(
+        const std::filesystem::path& path,
+        std::vector<FsEntry>& entries
+    ) const;
+    [[nodiscard]] bool enumerate_directory_basic(
         const std::filesystem::path& path,
         std::vector<FsEntry>& entries
     ) const;

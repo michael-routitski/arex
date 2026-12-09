@@ -1,12 +1,44 @@
 #include <arex/menu_app.hpp>
 
+#include <arex/kernels/process_kernel.hpp>
 #include <arex/kernels/terminal_kernel.hpp>
+#include <arex/settings.hpp>
 #include <arex/terminal_constants.hpp>
 
 #include <chrono>
 #include <thread>
 
 namespace arex {
+
+namespace {
+
+void detect_available_editors() {
+    Settings& settings_state = settings();
+    settings_state.available_editors.clear();
+#if defined(_WIN32)
+    for (const EditorCandidate& candidate :
+         windows_editor_candidates) {
+#else
+    for (const EditorCandidate& candidate :
+         linux_editor_candidates) {
+#endif
+        if (kernels::ProcessKernel::probe_help(
+                candidate.executable,
+                candidate.help_argument
+            )) {
+            settings_state.available_editors.push_back(
+                AvailableEditor{
+                    .display_name =
+                        std::string(candidate.display_name),
+                    .executable =
+                        std::string(candidate.executable)
+                }
+            );
+        }
+    }
+}
+
+} // namespace
 
 MenuApp::MenuApp()
     : _actions(
@@ -51,6 +83,8 @@ int MenuApp::run(int argc, char** argv) {
         terminal_kernel.write_line(error_line);
         return 1;
     }
+
+    detect_available_editors();
 
     _navigator.canvas().enter_alternate_screen();
     _navigator.render();

@@ -23,7 +23,15 @@ struct OptionsState {
     static constexpr std::size_t count_value = 8;
     static constexpr std::size_t menu_capacity_value =
         count_value + 1;
-    static constexpr std::uint64_t default_bits = 0xFFU;
+    static constexpr std::uint64_t default_bits =
+        (std::uint64_t{1} <<
+         static_cast<std::size_t>(OptionIndex::Attributes)) |
+        (std::uint64_t{1} <<
+         static_cast<std::size_t>(OptionIndex::Created)) |
+        (std::uint64_t{1} <<
+         static_cast<std::size_t>(OptionIndex::Modified)) |
+        (std::uint64_t{1} <<
+         static_cast<std::size_t>(OptionIndex::Preview));
 
     std::uint64_t bits{default_bits};
 

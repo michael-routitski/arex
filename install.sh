@@ -115,7 +115,6 @@ if [[ "$MODE" == "local" ]]; then
   install -m 755 build/dev/arex "$LOCAL_PATH"
   printf '\nInstalled arex locally at %s\n\n' "$LOCAL_PATH"
 else
-  mkdir -p "$(dirname "$GLOBAL_PATH")"
   if [[ "$EUID" -eq 0 ]]; then
     install -m 755 build/dev/arex "$GLOBAL_PATH"
   else

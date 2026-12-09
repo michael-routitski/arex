@@ -24,9 +24,13 @@ int main() {
             assert(item.created_text[0] != '\0');
             assert(item.modified_text[0] != '\0');
             assert(item.directory_size_status ==
-                   arex::DirectorySizeStatus::Waiting ||
-                   item.directory_size_status ==
-                   arex::DirectorySizeStatus::Ready);
+                   arex::DirectorySizeStatus::None);
+            assert(item.directory_depth_status ==
+                   arex::DirectorySizeStatus::None);
+            assert(item.directory_count_status ==
+                   arex::DirectorySizeStatus::None);
+            assert(item.directory_loc_status ==
+                   arex::DirectorySizeStatus::None);
         }
     }
     assert(saw_directory);
@@ -109,6 +113,7 @@ int main() {
 
     if (first_directory_index <
         navigator.scanned_items().size()) {
+        navigator.handle_key(arex::kernels::KeyCode::One);
         bool saw_scanner_change = false;
         for (std::size_t i = 0; i < 1000; ++i) {
             if (navigator.poll_directory_size_updates()) {
@@ -119,6 +124,26 @@ int main() {
             );
         }
         assert(saw_scanner_change);
+
+        for (const arex::MenuItem& item :
+             navigator.render_state().menu_items) {
+            if (item.kind == arex::ItemKind::Directory) {
+                assert(item.directory_size_status ==
+                       arex::DirectorySizeStatus::Ready);
+                assert(item.directory_loc_status ==
+                       arex::DirectorySizeStatus::None);
+            }
+        }
+
+        navigator.handle_key(arex::kernels::KeyCode::Two);
+        navigator.handle_key(arex::kernels::KeyCode::Three);
+        navigator.handle_key(arex::kernels::KeyCode::Four);
+        for (std::size_t i = 0; i < 1000; ++i) {
+            (void)navigator.poll_directory_size_updates();
+            std::this_thread::sleep_for(
+                std::chrono::milliseconds(1)
+            );
+        }
 
         for (const arex::MenuItem& item :
              navigator.render_state().menu_items) {
@@ -135,9 +160,18 @@ int main() {
 
         const std::string first_directory_name =
             navigator.scanned_items()[first_directory_index].name;
+        const std::filesystem::path launch_directory =
+            navigator.current_dir();
         navigator.selected_index() = first_directory_index;
         navigator.render_state().selected_index =
             first_directory_index;
+        (void)navigator.handle_key(
+            arex::kernels::KeyCode::Enter
+        );
+        assert(navigator.current_dir() != launch_directory);
+        navigator.handle_key(arex::kernels::KeyCode::Home);
+        assert(navigator.current_dir() == launch_directory);
+        assert(navigator.selected_index() == 0);
         const arex::MenuEvent delete_directory_event =
             navigator.handle_key(
                 arex::kernels::KeyCode::Delete

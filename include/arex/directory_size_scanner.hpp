@@ -12,7 +12,7 @@ namespace arex {
 class FsManager;
 
 inline constexpr std::uint32_t
-    directory_size_scanner_default_worker_count = 8;
+    directory_size_scanner_default_worker_count = 4;
 inline constexpr std::size_t
     directory_size_scanner_node_initial_capacity = 65536;
 inline constexpr std::size_t
@@ -51,6 +51,7 @@ struct DirectorySizeEvent {
     std::uint32_t subdirectory_count{0};
     std::uint32_t file_count{0};
     std::uint64_t loc_count{0};
+    bool loc_ready{false};
 };
 
 struct DirectoryMetadataCache {
@@ -60,6 +61,7 @@ struct DirectoryMetadataCache {
     std::uint32_t file_count{0};
     std::uint64_t loc_count{0};
     std::uint8_t ready{0};
+    std::uint8_t loc_ready{0};
 };
 
 using DirectorySizeCallback =
@@ -83,7 +85,8 @@ public:
 
     [[nodiscard]] DirectorySizeScanId start(
         const std::filesystem::path& root,
-        DirectorySizeCallback callback
+        DirectorySizeCallback callback,
+        bool include_loc = true
     );
 
     void abort() noexcept;

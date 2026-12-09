@@ -61,16 +61,18 @@ int main() {
     assert(options_header.render(buffer, 256) == 1);
     const arex::kernels::TerminalLine options_header_line =
         buffer.lines()[0];
-    assert(options_header_line.segment_count == 1);
+    assert(options_header_line.segment_count == 8);
     assert(options_header_line.background ==
            arex::kernels::TerminalBackground::DarkGrey);
     assert(options_header_line.segments[0].style ==
-           arex::kernels::TerminalStyle::Bold);
-    assert(options_header_line.segments[0].text.find(
-               "[1] Size") != std::string_view::npos);
-    assert(options_header_line.segments[0].text.find(
+           arex::kernels::TerminalStyle::Dim);
+    assert(options_header_line.segments[0].text ==
+           "[1] Size");
+    assert(options_header_line.segments[3].text.find(
                "[4] LOC Count") != std::string_view::npos);
-    assert(options_header_line.segments[0].text.find(
+    assert(options_header_line.segments[7].style ==
+           arex::kernels::TerminalStyle::Bold);
+    assert(options_header_line.segments[7].text.find(
                "[8] Preview") != std::string_view::npos);
 
     arex::OptionsState mixed_options;
@@ -85,6 +87,8 @@ int main() {
         buffer.lines()[0];
     assert(mixed_header.segment_count == 8);
     assert(mixed_header.segments[0].style ==
+           arex::kernels::TerminalStyle::Dim);
+    assert(mixed_header.segments[4].style ==
            arex::kernels::TerminalStyle::Bold);
     assert(mixed_header.segments[7].style ==
            arex::kernels::TerminalStyle::Dim);
@@ -157,6 +161,10 @@ int main() {
 
     buffer.reset();
     arex::OptionsState table_options;
+    table_options.set(arex::OptionIndex::Size, true);
+    table_options.set(arex::OptionIndex::LocCount, true);
+    table_options.set(arex::OptionIndex::DirDepth, true);
+    table_options.set(arex::OptionIndex::DirCount, true);
     assert(location_header.render(
                buffer,
                "/tmp/project",

@@ -170,6 +170,44 @@ int main() {
     assert(root_subdirectories == 2);
     assert(root_files == 6);
 
+    std::vector<arex::DirectorySizeEvent> metadata_only_events;
+    const arex::DirectorySizeScanId metadata_only_scan =
+        scanner.start(
+            root,
+            [&metadata_only_events](
+                std::span<const arex::DirectorySizeEvent> batch
+            ) {
+                metadata_only_events.insert(
+                    metadata_only_events.end(),
+                    batch.begin(),
+                    batch.end()
+                );
+            },
+            false
+        );
+    bool metadata_only_complete = false;
+    for (std::size_t i = 0;
+         i < 1000 && !metadata_only_complete;
+         ++i) {
+        scanner.poll();
+        for (const arex::DirectorySizeEvent& event :
+             metadata_only_events) {
+            if (event.scan_id == metadata_only_scan &&
+                event.type ==
+                    arex::DirectorySizeEventType::Complete) {
+                metadata_only_complete = true;
+                assert(event.loc_count == 0);
+                assert(!event.loc_ready);
+            }
+        }
+        if (!metadata_only_complete) {
+            std::this_thread::sleep_for(
+                std::chrono::milliseconds(1)
+            );
+        }
+    }
+    assert(metadata_only_complete);
+
     const arex::DirectorySizeScanId abort_scan =
         scanner.start(
             root,
