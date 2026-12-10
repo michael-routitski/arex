@@ -33,6 +33,7 @@ inline constexpr std::size_t PREVIEW_DIMMER_ROW_OFFSET = 1;
 inline constexpr std::size_t PREVIEW_TOP_LABEL_WIDTH = 11;
 inline constexpr std::size_t PREVIEW_HEIGHT_DIVISOR = 3;
 inline constexpr std::size_t PREVIEW_SEPARATOR_ROWS = 2;
+inline constexpr std::size_t TAB_STOP_WIDTH = 8;
 inline constexpr std::size_t LOCATION_HEADER_ROWS = 2;
 inline constexpr std::size_t ZOOM_GUTTER_WIDTH = 5;
 inline constexpr std::size_t ZOOM_GUTTER_NUMBER_WIDTH = 4;

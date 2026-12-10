@@ -34,6 +34,8 @@ Navigate the dir tree in the terminal with arrow keys, awsd or vim keys
 
 Preview panes span the terminal width, keep a complete border, place the right border in
 the last terminal character column, and truncate long lines instead of wrapping them.
+Tab characters in preview text expand to eight-column tab stops before rendering and
+truncation so file fields cannot push the preview border past the terminal width.
 Menu item rows are right-truncated at the terminal width so metadata and names never
 wrap into an additional layout row.
 

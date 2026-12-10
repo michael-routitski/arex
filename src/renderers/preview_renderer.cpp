@@ -86,39 +86,215 @@ std::size_t utf8_sequence_size(
     return 1;
 }
 
-std::size_t utf8_character_count(
-    std::string_view contents
+std::size_t tab_expanded_display_width(
+    std::string_view contents,
+    std::size_t maximum
 ) noexcept {
     std::size_t bytes = 0;
-    std::size_t characters = 0;
+    std::size_t columns = 0;
     while (bytes < contents.size()) {
-        const std::size_t sequence_size =
-            utf8_sequence_size(contents, bytes);
-        if (sequence_size == 0) {
-            break;
+        if (contents[bytes] == '\t') {
+            const std::size_t tab_width =
+                terminal_constants::TAB_STOP_WIDTH -
+                (columns %
+                 terminal_constants::TAB_STOP_WIDTH);
+            columns += tab_width;
+            ++bytes;
+        } else {
+            const std::size_t sequence_size =
+                utf8_sequence_size(contents, bytes);
+            if (sequence_size == 0) {
+                break;
+            }
+            bytes += sequence_size;
+            ++columns;
         }
-        bytes += sequence_size;
-        ++characters;
+        if (columns > maximum) {
+            return maximum + 1;
+        }
     }
-    return characters;
+    return columns;
 }
 
-std::size_t utf8_prefix_bytes(
+kernels::TerminalStyle retained_column_style(
+    kernels::TerminalStyle fallback,
+    std::size_t column,
+    std::size_t maximum
+) noexcept {
+    if (maximum == 1) {
+        return kernels::TerminalStyle::Dimmer;
+    }
+    if (column + terminal_constants::PREVIEW_DIMMER_ROW_OFFSET ==
+        maximum) {
+        return kernels::TerminalStyle::Dimmer;
+    }
+    if (column + terminal_constants::PREVIEW_DIM_ROW_OFFSET ==
+        maximum) {
+        return kernels::TerminalStyle::Dim;
+    }
+    return fallback;
+}
+
+std::size_t append_tab_expanded_text(
+    kernels::TerminalLine& line,
     std::string_view contents,
-    std::size_t character_count
+    std::size_t maximum,
+    kernels::TerminalStyle fallback_style,
+    bool mark_truncated_end
 ) noexcept {
     std::size_t bytes = 0;
-    std::size_t characters = 0;
-    while (bytes < contents.size() && characters < character_count) {
+    std::size_t columns = 0;
+    std::size_t text_run_start = 0;
+    kernels::TerminalStyle text_run_style = fallback_style;
+    bool text_run_active = false;
+
+    const auto flush_text_run =
+        [&]() noexcept {
+            if (!text_run_active ||
+                text_run_start >= bytes) {
+                text_run_active = false;
+                return;
+            }
+            append_segment(
+                line,
+                contents.substr(
+                    text_run_start,
+                    bytes - text_run_start
+                ),
+                text_run_style
+            );
+            text_run_active = false;
+        };
+
+    while (bytes < contents.size() && columns < maximum) {
+        if (contents[bytes] == '\t') {
+            if (text_run_active) {
+                flush_text_run();
+            }
+            if (!mark_truncated_end) {
+                std::size_t tab_repeat_count = 0;
+                while (bytes < contents.size() &&
+                       contents[bytes] == '\t' &&
+                       columns < maximum) {
+                    const std::size_t tab_width =
+                        terminal_constants::TAB_STOP_WIDTH -
+                        (columns %
+                         terminal_constants::TAB_STOP_WIDTH);
+                    const std::size_t retained =
+                        std::min(
+                            tab_width,
+                            maximum - columns
+                        );
+                    tab_repeat_count += retained;
+                    columns += retained;
+                    ++bytes;
+                }
+                if (tab_repeat_count > 0) {
+                    append_segment(
+                        line,
+                        " ",
+                        fallback_style,
+                        kernels::TerminalForeground::Default,
+                        tab_repeat_count
+                    );
+                }
+                text_run_start = bytes;
+                continue;
+            }
+            const std::size_t tab_width =
+                terminal_constants::TAB_STOP_WIDTH -
+                (columns %
+                 terminal_constants::TAB_STOP_WIDTH);
+            const std::size_t retained =
+                std::min(
+                    tab_width,
+                    maximum - columns
+                );
+            std::size_t tab_offset = 0;
+            while (tab_offset < retained) {
+                const kernels::TerminalStyle space_style =
+                    mark_truncated_end
+                        ? retained_column_style(
+                            fallback_style,
+                            columns,
+                            maximum
+                        )
+                        : fallback_style;
+                std::size_t repeat_count = 1;
+                while (tab_offset + repeat_count < retained) {
+                    const kernels::TerminalStyle next_style =
+                        mark_truncated_end
+                            ? retained_column_style(
+                                fallback_style,
+                                columns + repeat_count,
+                                maximum
+                            )
+                            : fallback_style;
+                    if (next_style != space_style) {
+                        break;
+                    }
+                    ++repeat_count;
+                }
+                append_segment(
+                    line,
+                    " ",
+                    space_style,
+                    kernels::TerminalForeground::Default,
+                    repeat_count
+                );
+                columns += repeat_count;
+                tab_offset += repeat_count;
+            }
+            ++bytes;
+            text_run_start = bytes;
+            continue;
+        }
+
         const std::size_t sequence_size =
             utf8_sequence_size(contents, bytes);
         if (sequence_size == 0) {
             break;
         }
+        const kernels::TerminalStyle character_style =
+            mark_truncated_end
+                ? retained_column_style(
+                    fallback_style,
+                    columns,
+                    maximum
+                )
+                : fallback_style;
+        if (!text_run_active) {
+            text_run_start = bytes;
+            text_run_style = character_style;
+            text_run_active = true;
+        } else if (text_run_style != character_style) {
+            const std::size_t run_end = bytes;
+            append_segment(
+                line,
+                contents.substr(
+                    text_run_start,
+                    run_end - text_run_start
+                ),
+                text_run_style
+            );
+            text_run_start = bytes;
+            text_run_style = character_style;
+        }
         bytes += sequence_size;
-        ++characters;
+        ++columns;
     }
-    return bytes;
+
+    if (text_run_active) {
+        append_segment(
+            line,
+            contents.substr(
+                text_run_start,
+                bytes - text_run_start
+            ),
+            text_run_style
+        );
+    }
+    return columns;
 }
 
 } // namespace
@@ -248,55 +424,27 @@ std::size_t PreviewRenderer::render(
                 preview_width -
                 terminal_constants::PREVIEW_PREFIX_WIDTH -
                 terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS;
-            const std::size_t character_count =
-                utf8_character_count(content);
-            if (character_count > maximum) {
-                const std::size_t retained =
-                    utf8_prefix_bytes(content, maximum);
-                if (maximum >=
-                    terminal_constants::PREVIEW_BORDER_RESERVED_COLUMNS) {
-                    std::size_t second_last = 0;
-                    std::size_t last = 0;
-                    std::size_t offset = 0;
-                    while (offset < retained) {
-                        second_last = last;
-                        last = offset;
-                        offset +=
-                            utf8_sequence_size(content, offset);
-                    }
-                    append_segment(
-                        line,
-                        content.substr(0, second_last),
-                        row_style
-                    );
-                    append_segment(
-                        line,
-                        content.substr(
-                            second_last,
-                            last - second_last
-                        ),
-                        kernels::TerminalStyle::Dim
-                    );
-                    append_segment(
-                        line,
-                        content.substr(last, retained - last),
-                        kernels::TerminalStyle::Dimmer
-                    );
-                } else if (maximum == 1) {
-                    append_segment(
-                        line,
-                        content.substr(
-                            0,
-                            utf8_sequence_size(content, 0)
-                        ),
-                        kernels::TerminalStyle::Dimmer
-                    );
-                }
+            const std::size_t display_width =
+                tab_expanded_display_width(content, maximum);
+            if (display_width > maximum) {
+                (void)append_tab_expanded_text(
+                    line,
+                    content,
+                    maximum,
+                    row_style,
+                    true
+                );
             } else {
-                append_segment(line, content, row_style);
+                (void)append_tab_expanded_text(
+                    line,
+                    content,
+                    maximum,
+                    row_style,
+                    false
+                );
                 const std::size_t padding =
-                    character_count < maximum
-                        ? maximum - character_count
+                    display_width < maximum
+                        ? maximum - display_width
                         : 0;
                 if (padding > 0) {
                     append_segment(
@@ -497,23 +645,21 @@ std::size_t PreviewRenderer::render_zoom(
                     gutter_width -
                     text_gap
                 : 0;
-        const std::size_t character_count =
-            utf8_character_count(content);
         if (text_width == 0) {
             // The terminal is too narrow to add a text column.
-        } else if (character_count > text_width) {
-            const std::size_t retained =
-                utf8_prefix_bytes(content, text_width);
-            append_segment(
-                line,
-                content.substr(0, retained),
-                row_style
-            );
         } else {
-            append_segment(line, content, row_style);
+            const std::size_t display_width =
+                tab_expanded_display_width(content, text_width);
+            (void)append_tab_expanded_text(
+                line,
+                content,
+                text_width,
+                row_style,
+                false
+            );
             const std::size_t padding =
-                character_count < text_width
-                    ? text_width - character_count
+                display_width < text_width
+                    ? text_width - display_width
                     : 0;
             if (padding > 0) {
                 append_segment(

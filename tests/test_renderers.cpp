@@ -237,6 +237,55 @@ int main() {
            ].text == "┘");
 
     buffer.reset();
+    std::array<std::string, 1> short_tab_preview_lines{
+        "a\tb"
+    };
+    assert(preview.render(
+               buffer,
+               std::span<const std::string>(short_tab_preview_lines),
+               false,
+               terminal,
+               1
+           ) == 3);
+    assert(terminal_line_width(buffer.lines()[1]) == 80);
+    for (std::size_t i = 0;
+         i < buffer.lines()[1].segment_count;
+         ++i) {
+        assert(
+            buffer.lines()[1].segments[i].text.find('\t') ==
+            std::string_view::npos
+        );
+    }
+
+    buffer.reset();
+    std::array<std::string, 1> tab_preview_lines{
+        "1234567\tX"
+    };
+    const arex::kernels::TerminalSize narrow_terminal{
+        .rows = 24,
+        .cols = 12
+    };
+    assert(preview.render(
+               buffer,
+               std::span<const std::string>(tab_preview_lines),
+               false,
+               narrow_terminal,
+               1
+           ) == 3);
+    assert(terminal_line_width(buffer.lines()[1]) == 12);
+    for (std::size_t i = 0;
+         i < buffer.lines()[1].segment_count;
+         ++i) {
+        assert(
+            buffer.lines()[1].segments[i].text.find('\t') ==
+            std::string_view::npos
+        );
+    }
+    assert(buffer.lines()[1].segments[
+               buffer.lines()[1].segment_count - 1
+           ].text == " │");
+
+    buffer.reset();
     arex::PreviewHeaderRenderer preview_header;
     assert(preview_header.render(
                buffer,
@@ -302,6 +351,29 @@ int main() {
            arex::kernels::TerminalStyle::Dim);
     assert(buffer.lines()[2].segments[4].style ==
            arex::kernels::TerminalStyle::Dimmer);
+
+    buffer.reset();
+    std::array<std::string, 1> tab_zoom_lines{"A\tB"};
+    const arex::kernels::TerminalSize narrow_zoom_terminal{
+        .rows = 24,
+        .cols = 8
+    };
+    assert(preview.render_zoom(
+               buffer,
+               std::span<const std::string>(tab_zoom_lines),
+               narrow_zoom_terminal,
+               1,
+               0
+           ) == 1);
+    assert(terminal_line_width(buffer.lines()[0]) == 8);
+    for (std::size_t i = 0;
+         i < buffer.lines()[0].segment_count;
+         ++i) {
+        assert(
+            buffer.lines()[0].segments[i].text.find('\t') ==
+            std::string_view::npos
+        );
+    }
 
     buffer.reset();
     std::vector<std::string> long_zoom_lines(
